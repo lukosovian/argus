@@ -5337,5 +5337,8 @@
   "1 ara sıra vitrinin yerine gelen seri bandı · 2 Ana Sayfa Ayarları’nda açıp kapat, sıklığını seç": "1 the series band that sometimes replaces the showcase · 2 turn it on/off and pick how often in Home Settings",
   "1 her sezon bir kutu, bölümler nokta nokta · 2 soldaki kutucuk seçer · 3 seçilenlere tarihli İzlendi yap": "1 each season a box, one dot per episode · 2 the box on the left selects · 3 mark the selection watched with a date",
   "1 her kriter ayrı renkte puan halkası": "1 rating ring with each criterion in its own color",
-  "1 tabloda afişe tıkla, sağda önizleme · 2 Takvim’de Günlük görünümü": "1 click a poster in the table for a preview on the right · 2 Diary view in the calendar"
+  "1 tabloda afişe tıkla, sağda önizleme · 2 Takvim’de Günlük görünümü": "1 click a poster in the table for a preview on the right · 2 Diary view in the calendar",
+  "Detay penceresinde tek puan kartı": "A single rating card in the details window",
+  "iyi: Detay penceresinde puan iki kez görünüyordu: görselin üstündeki halka kalktı, halka sağdaki Puanın kartına taşındı (kriterler altında renkli çubuklarla). Halkanın ortasında sadece puan yazıyor.": "iyi: The rating appeared twice in the details window: the ring over the image is gone and now sits in the Your rating card on the right (criteria below as colored bars). The middle of the ring shows just the score.",
+  "1 puan halkası artık sağdaki Puanın kartında": "1 the rating ring now lives in the Your rating card on the right"
 }

@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { APP_VERSION } from '../lib/version'
 import { BRAND_GRADIENT, BRAND_TEXT } from '../lib/theme'
 import {
+  PuanKartiVisual,
   SeriVitriniVisual,
   SezonSeridiVisual,
   PuanHalkasiVisual,
@@ -157,6 +158,15 @@ interface PatchEntry {
 }
 
 const ENTRIES: PatchEntry[] = [
+  {
+    version: 'v1.27.3',
+    date: tt('28 Kasım 2026'),
+    title: tt('Detay penceresinde tek puan kartı'),
+    items: [
+      tt('iyi: Detay penceresinde puan iki kez görünüyordu: görselin üstündeki halka kalktı, halka sağdaki Puanın kartına taşındı (kriterler altında renkli çubuklarla). Halkanın ortasında sadece puan yazıyor.'),
+    ],
+    visuals: [{ caption: tt('1 puan halkası artık sağdaki Puanın kartında'), Visual: PuanKartiVisual }],
+  },
   {
     version: 'v1.27.2',
     date: tt('28 Kasım 2026'),

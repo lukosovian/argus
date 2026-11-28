@@ -6,7 +6,7 @@ export function criterionColor(i: number) {
   return PALETTE[i] ?? `hsl(${Math.round((i * 137.5) % 360)} 75% 62%)`
 }
 
-// Detay penceresinde büyük görselin üstündeki puan halkası (D1): her kriter bir yay, ortada ortalama.
+// Detay penceresinin sağ sütunundaki Puanın kartında puan halkası (D1; v1.27.3'te görselin üstünden buraya taşındı): her kriter bir yay, ortada ortalama.
 // Kriter sayısı serbest (Puan sütununun `criteria`sı).
 export default function ScoreRing({ items, avg }: { items: { id: string; name: string; score: number; color: string }[]; avg: number }) {
   const size = 132
@@ -18,7 +18,7 @@ export default function ScoreRing({ items, avg }: { items: { id: string; name: s
   const gap = n > 1 ? Math.min(6, seg * 0.18) : 0
   const len = seg - gap
   return (
-    <div className="flex items-center gap-4 rounded-2xl bg-neutral-950/55 ring-1 ring-white/10 backdrop-blur-md px-4 py-3 shadow-xl shadow-black/40">
+    <div className="flex flex-col items-center gap-4">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0" role="img" aria-label={tt('Puanın: {0}', avg.toFixed(1))}>
         {items.map((it, i) => {
           const rot = -90 + (i * 360) / n + ((gap / C) * 360) / 2
@@ -32,18 +32,15 @@ export default function ScoreRing({ items, avg }: { items: { id: string; name: s
             </g>
           )
         })}
-        <text x={c} y={c + 4} textAnchor="middle" fill="currentColor" className="text-neutral-50" fontSize={30} fontWeight={900}>
+        <text x={c} y={c + 11} textAnchor="middle" fill="currentColor" className="text-neutral-50" fontSize={32} fontWeight={900}>
           {avg.toFixed(1)}
         </text>
-        <text x={c} y={c + 24} textAnchor="middle" fill="currentColor" className="text-neutral-400" fontSize={10.5}>
-          {tt('senin puanın')}
-        </text>
       </svg>
-      <div className="w-36 space-y-1.5 max-h-[132px] overflow-y-auto">
+      <div className="w-full space-y-1.5">
         {items.map((it) => (
-          <div key={it.id} className="flex items-center gap-2 text-[11px]">
+          <div key={it.id} className="flex items-center gap-2 text-xs">
             <span className="min-w-0 flex-1 truncate text-neutral-300" title={it.name}>{it.name}</span>
-            <span className="h-1 w-10 shrink-0 rounded-full bg-neutral-800 overflow-hidden">
+            <span className="h-1.5 w-20 shrink-0 rounded-full bg-neutral-800 overflow-hidden">
               <span className="block h-full rounded-full" style={{ width: `${(Math.max(0, Math.min(10, it.score)) / 10) * 100}%`, background: it.color }} />
             </span>
             <span className="w-6 shrink-0 text-right tabular-nums font-semibold text-neutral-100">{it.score}</span>

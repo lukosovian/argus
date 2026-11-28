@@ -888,12 +888,6 @@ export default function RowDetailModal({
                 </button>
               )}
             </div>
-            {/* D1: kriter puanları görselin üstünde, logonun karşısında halka olarak (dar ekranda sağ sütunda) */}
-            {!MOBILE && avgScore !== null && ringItems.length > 0 && (
-              <div className="hidden lg:block shrink-0 self-start lg:mt-2">
-                <ScoreRing items={ringItems} avg={avgScore} />
-              </div>
-            )}
           </div>
         </div>
 
@@ -989,31 +983,17 @@ export default function RowDetailModal({
           <aside className="space-y-4 lg:sticky lg:top-6 self-start">
             {avgScore !== null && (
               <div className={sideCard}>
-                <div className="flex items-center gap-3 mb-3">
-                  <span className="h-12 w-12 shrink-0 rounded-xl bg-amber-400/15 text-amber-300 flex items-center justify-center text-lg font-bold tabular-nums">
-                    {avgScore.toFixed(1)}
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-neutral-100">{tt('Puanın')}</p>
-                    <p className="text-xs text-neutral-500">
-                      {scoredCriteria.length > 0 ? tt('{0} kritere göre, 10 üzerinden', scoredCriteria.length) : tt('Tek puan, 10 üzerinden — kriter kriter puanlamadın')}
-                    </p>
+                <p className="text-sm font-semibold text-neutral-100 mb-3">{tt('Puanın')}</p>
+                {ringItems.length > 0 ? (
+                  <ScoreRing items={ringItems} avg={avgScore} />
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <span className="h-12 w-12 shrink-0 rounded-xl bg-amber-400/15 text-amber-300 flex items-center justify-center text-lg font-bold tabular-nums">
+                      {avgScore.toFixed(1)}
+                    </span>
+                    <p className="text-xs text-neutral-500">{tt('Tek puan, 10 üzerinden — kriter kriter puanlamadın')}</p>
                   </div>
-                </div>
-                {/* Geniş ekranda kriterler zaten görselin üstündeki halkada — burada tekrar çubuk gösterme */}
-                <div className={ringItems.length ? `space-y-2 ${MOBILE ? '' : 'lg:hidden'}` : 'hidden'}>
-                  {ringItems.map((c) => (
-                    <div key={c.id}>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-neutral-400 truncate">{c.name}</span>
-                        <span className="text-neutral-200 tabular-nums">{c.score}</span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-neutral-800 overflow-hidden">
-                        <div className="h-full rounded-full" style={{ width: `${(c.score / 10) * 100}%`, background: c.color }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                )}
               </div>
             )}
 

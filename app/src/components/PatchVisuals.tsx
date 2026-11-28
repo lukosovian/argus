@@ -5325,3 +5325,38 @@ export function OnizlemeGunlukVisual() {
     </Frame>
   )
 }
+
+// ---- v1.27.3 ------------------------------------------------------------
+export function PuanKartiVisual() {
+  const colors = ['#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#a78bfa']
+  const vals = [9, 8.5, 9, 8.5, 10]
+  const R = 26
+  const C = 2 * Math.PI * R
+  const seg = C / 5
+  return (
+    <Frame viewBox={VB}>
+      <Box x={8} y={8} w={196} h={164} r={6} />
+      <Line x={18} y={22} w={150} light />
+      <Line x={18} y={30} w={130} light />
+      {[0, 1, 2, 3].map((i) => (
+        <rect key={i} x={18 + i * 46} y={48} width={40} height={56} rx={3} className="fill-neutral-700" />
+      ))}
+      <Box x={212} y={8} w={100} h={164} r={6} strong />
+      <text x={220} y={22} fontSize={7} fontWeight={700} className="fill-neutral-200" style={{ fontFamily: 'inherit' }}>
+        {tt('Puanın')}
+      </text>
+      {vals.map((v, i) => (
+        <g key={i}>
+          <circle cx={262} cy={62} r={R} fill="none" className="stroke-neutral-800" strokeWidth={6} strokeDasharray={`${seg - 3} ${C}`} transform={`rotate(${-90 + i * 72 + 1} 262 62)`} />
+          <circle cx={262} cy={62} r={R} fill="none" stroke={colors[i]} strokeWidth={6} strokeDasharray={`${((seg - 3) * v) / 10} ${C}`} transform={`rotate(${-90 + i * 72 + 1} 262 62)`} />
+          <rect x={220} y={102 + i * 12} width={40} height={3} rx={1} className="fill-neutral-600" />
+          <rect x={266} y={102 + i * 12} width={(36 * v) / 10} height={3} rx={1} fill={colors[i]} />
+        </g>
+      ))}
+      <text x={262} y={67} fontSize={13} fontWeight={800} textAnchor="middle" className="fill-neutral-50" style={{ fontFamily: 'inherit' }}>
+        9.0
+      </text>
+      <Pin x={300} y={14} n={1} />
+    </Frame>
+  )
+}
