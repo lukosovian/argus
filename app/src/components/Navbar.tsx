@@ -15,6 +15,7 @@ import { tt } from '../lib/i18n'
 import { MOBILE } from '../lib/mobile/ui'
 import { switchProfile } from './ProfilePicker'
 import Icon, { type IconName } from './Icon'
+import { CHIP_ON, CHIP_OFF } from '../lib/theme'
 import { useNavigate } from 'react-router-dom'
 import ProfileMenuV2, { EVREN_SEEN_KEY, YAMA_SEEN_KEY } from './ProfileMenuV2'
 import { frameFor, useProfileStats } from '../lib/profileStats'
@@ -90,9 +91,10 @@ function PageHelpButton({ helpFor }: { helpFor: string | null }) {
       to={`/yardim?sayfa=${helpFor}`}
       title={tt('Bu sayfanın yardımı')}
       aria-label={tt('Bu sayfanın yardımı')}
-      className={`shrink-0 flex items-center justify-center rounded-full border border-neutral-700 text-neutral-400 hover:text-[#00c0fa] hover:border-[#00c0fa]/60 transition ${MOBILE ? 'h-6 w-6 text-[13px] active:bg-neutral-800' : 'h-6 w-6 text-xs'}`}
+      className={`shrink-0 flex items-center justify-center rounded-full text-neutral-400 hover:text-[#00c0fa] transition ${MOBILE ? 'h-6 w-6 active:bg-neutral-800' : 'h-6 w-6'}`}
     >
-      ?
+      {/* v1.28 (H2): yazı karakteri "?" yerine dolgulu yardım ikonu */}
+      <Icon name="help" className="h-5 w-5" />
     </Link>
   )
 }
@@ -181,8 +183,8 @@ export default function Navbar() {
   const helpFor = helpKey(location.pathname, searchParams)
   const pinnedSections = sortByOrder((settings.sections ?? []).filter((s) => s.pinnedToNav), settings.navOrder ?? [])
   const [menuOpen, setMenuOpen] = useState(false)
-  // Telefonda geri tuşu "Daha fazla" menüsünü kapatsın
-  useEscape(MOBILE && menuOpen, () => setMenuOpen(false))
+  // Telefonda geri tuşu "Daha fazla" menüsünü kapatsın; v1.28 (N3): bilgisayarda da Esc profil menüsünü kapatır
+  useEscape(menuOpen, () => setMenuOpen(false))
   // Ekstralar (v1.23.4): yeni menü, duygu avatarı, çerçeve, yeni sayfaların bağlantıları, kısayollar
   const ext = settings.extras ?? {}
   const stats = useProfileStats(!MOBILE || Boolean(ext.moodAvatar || ext.avatarFrames))
@@ -352,7 +354,7 @@ export default function Navbar() {
                   to={l.to}
                   data-nav-active={active ? '1' : undefined}
                   className={`shrink-0 whitespace-nowrap text-sm sm:text-base rounded-lg px-2.5 sm:px-3 py-2 transition-colors ${
-                    active ? 'text-white font-semibold' : 'font-medium text-neutral-400 hover:text-neutral-50'
+                    active ? 'text-neutral-50 font-semibold' : 'font-medium text-neutral-400 hover:text-neutral-50'
                   }`}
                 >
                   {l.name}
@@ -362,7 +364,7 @@ export default function Navbar() {
             {/* Menüde bağlantısı olmayan bir sayfadaysan (Arşiv Tablosu, Takvim…) adı seçili olarak görünür —
                 yeni kullanıcı denemesinde her sayfada sadece "Ana Sayfa" yazdığı için nerede olduğu belli değildi. */}
             {currentPage && (
-              <span data-nav-active="1" className="shrink-0 whitespace-nowrap text-sm sm:text-base font-semibold rounded-lg px-2.5 sm:px-3 py-2 text-white">
+              <span data-nav-active="1" className="shrink-0 whitespace-nowrap text-sm sm:text-base font-semibold rounded-lg px-2.5 sm:px-3 py-2 text-neutral-50">
                 {currentPage === 'Flashback' ? <span className="fb-wordmark tracking-[0.06em]">FLASHBACK</span> : currentPage}
               </span>
             )}
@@ -551,9 +553,8 @@ export default function Navbar() {
                 <Link
                   key={l.id ?? 'home'}
                   to={l.to}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition ${
-                    active ? 'border-[#00c0fa]/60 bg-[#00c0fa]/15 text-neutral-50' : 'border-neutral-700 bg-neutral-900/70 text-neutral-300'
-                  }`}
+                  // v1.28 (H5): seçili bölüm hapı uygulamanın ortak çip renklerinde
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm transition ${active ? CHIP_ON : CHIP_OFF}`}
                 >
                   {l.name}
                 </Link>

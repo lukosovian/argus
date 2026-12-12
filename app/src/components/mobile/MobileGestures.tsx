@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { Board, Row } from '../../types'
+import type { Board, PropertyValue, Row } from '../../types'
 import { titleText, todayIso } from '../../types'
 import { api } from '../../lib/api'
 import { isWatchedStatus, resolveRole, resolveStatusOption } from '../../lib/roles'
@@ -14,6 +14,8 @@ import { useEscape } from '../../hooks/useEscape'
 import { getState, reconnectNow } from '../../lib/mobile/connection'
 import { tt } from '../../lib/i18n'
 import Icon, { IconText, type IconName } from '../Icon'
+import { useSheetDragClose } from '../../lib/mobile/swipeClose'
+import { CHIP_ON } from '../../lib/theme'
 
 // ARGUS Android › telefona özel dokunma hareketleri (v1.26). Navbar'ın telefon dalında bir kez durur:
 //   - Afişe basılı tutunca hızlı menü (A3): hafif titreşim, alttan küçük sayfa — İzledim · Aklımda · Puan · Detay.
@@ -196,7 +198,7 @@ function PullIndicator({ pull, phase, msg }: { pull: number; phase: PullPhase; m
         </svg>
       </div>
       {phase === 'pull' && <p className="mt-2 text-[11px] font-medium text-neutral-400">{ready ? tt('Bırak, PC ile eşitlensin') : tt('Eşitlemek için çek')}</p>}
-      {phase === 'sync' && <p className="mt-2 text-[11px] font-medium text-[#bdeeff]">{tt('PC aranıyor…')}</p>}
+      {phase === 'sync' && <p className="mt-2 text-[11px] font-medium text-[#7fdcff]">{tt('PC aranıyor…')}</p>}
       {phase === 'done' && msg && (
         <p className={`mt-2 rounded-full border px-3 py-1 text-[12px] font-semibold ${msg.ok ? 'border-emerald-800/60 bg-emerald-950/95 text-[#a7f3d0]' : 'border-amber-800/60 bg-amber-950/95 text-[#fde68a]'}`}>
           {msg.text}
@@ -208,7 +210,16 @@ function PullIndicator({ pull, phase, msg }: { pull: number; phase: PullPhase; m
 }
 
 // ---- Basılı tutunca hızlı menü ----
-function useLongPress(onFire: (boardId: string, rowId: string) => void) {
+// v1.28 (M2): menü, bütün arşiv çekilene kadar görünmüyordu — basılan karttaki afiş ve ad hemen gösterilir
+type CardHint = { title: string; poster: string }
+function cardHint(card: HTMLElement): CardHint {
+  const imgs = [...card.querySelectorAll('img')]
+  const img = imgs.find((i) => i.alt) ?? imgs[0]
+  const title = imgs.find((i) => i.alt)?.alt || (card.textContent ?? '').trim().split('\n')[0].slice(0, 120)
+  return { title, poster: img ? img.currentSrc || img.src : '' }
+}
+
+function useLongPress(onFire: (boardId: string, rowId: string, hint: CardHint) => void) {
   const fire = useRef(onFire)
   fire.current = onFire
   useEffect(() => {
@@ -233,7 +244,7 @@ function useLongPress(onFire: (boardId: string, rowId: string) => void) {
         timer = null
         firedAt = Date.now()
         navigator.vibrate?.(18)
-        fire.current(boardId, rowId)
+        fire.current(boardId, rowId, card ? cardHint(card) : { title: '', poster: '' })
       }, LONG_PRESS_MS)
     }
     const onMove = (e: TouchEvent) => {
@@ -272,7 +283,7 @@ function useLongPress(onFire: (boardId: string, rowId: string) => void) {
   }, [])
 }
 
-function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string; onClose: () => void }) {
+function QuickMenu({ boardId, rowId, hint, onClose }: { boardId: string; rowId: string; hint: CardHint; onClose: () => void }) {
   const { notify } = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -280,6 +291,9 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
   const [data, setData] = useState<{ board: Board; row: Row } | null>(null)
   const [busy, setBusy] = useState(false)
   useEscape(true, onClose)
+  // v1.28 (M3): tutma çizgisinden aşağı sürükleyince kapanır
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useSheetDragClose(sheetRef, onClose)
 
   useEffect(() => {
     let alive = true
@@ -298,27 +312,30 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardId, rowId])
 
-  if (!data) return null
-  const { board, row } = data
-  const titleProp = board.properties.find((p) => p.id === board.titlePropertyId)
-  const title = titleProp ? titleText(titleProp, row.values[titleProp.id]) : ''
-  const posterProp = resolveRole(board, 'poster')
-  const coverProp = board.properties.find((p) => p.id === board.coverPropertyId && p.type === 'image')
-  const poster = (posterProp && (row.values[posterProp.id] as string)) || (coverProp && (row.values[coverProp.id] as string)) || ''
-  const meta = showcaseMeta(board, row).slice(0, 3).join(' · ')
-  const durum = resolveRole(board, 'durum')
-  const izlendi = resolveStatusOption(board, 'izlendi')
-  const puan = resolveRole(board, 'puan')
-  const watched = Boolean(durum && isWatchedStatus(board, row.values[durum.id]))
-  const inAklimda = Boolean(aklimda.items[row.id])
+  // Arşiv gelene kadar karttaki ad ve afiş; düğmeler veri gelince açılır
+  const board = data?.board ?? null
+  const row = data?.row ?? null
+  const titleProp = board?.properties.find((p) => p.id === board.titlePropertyId)
+  const title = (row && titleProp ? titleText(titleProp, row.values[titleProp.id]) : '') || hint.title
+  const posterProp = board ? resolveRole(board, 'poster') : undefined
+  const coverProp = board?.properties.find((p) => p.id === board.coverPropertyId && p.type === 'image')
+  const poster = (row && ((posterProp && (row.values[posterProp.id] as string)) || (coverProp && (row.values[coverProp.id] as string)))) || hint.poster
+  const meta = board && row ? showcaseMeta(board, row).slice(0, 3).join(' · ') : ''
+  const durum = board ? resolveRole(board, 'durum') : undefined
+  const izlendi = board ? resolveStatusOption(board, 'izlendi') : undefined
+  const puan = board ? resolveRole(board, 'puan') : undefined
+  const watched = Boolean(board && row && durum && isWatchedStatus(board, row.values[durum.id]))
+  const inAklimda = Boolean(aklimda.items[rowId])
 
   async function markWatched() {
-    if (!durum || !izlendi || watched) return
+    if (!board || !row || !durum || !izlendi || watched) return
     setBusy(true)
     try {
       const fresh = (await api.getRows(board.id)).find((x) => x.id === row.id) ?? row
       const values = { ...fresh.values, [durum.id]: izlendi }
       const changed = [durum.id]
+      // v1.28 (M2): "Geri al" için durum ve izleme tarihinin eski hali
+      const before: Record<string, PropertyValue | undefined> = { [durum.id]: fresh.values[durum.id] }
       // Filmde bugünün tarihi de izleme tarihine yazılır (dizide bölümler ayrı işaretleniyor)
       const tarih = resolveRole(board, 'izlemeTarihi')
       if (tarih && !isSeriesRow(board, fresh)) {
@@ -329,10 +346,33 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
           values[tarih.id] = list.includes(today) ? list : [...list, today]
         } else if (!cur) values[tarih.id] = today
         changed.push(tarih.id)
+        before[tarih.id] = cur
       }
       await api.updateRow(board.id, row.id, { values, createdAt: fresh.createdAt, updatedAt: Date.now() }, changed)
       notifyDataChanged(board.id, 'rows')
-      notify(tt('"{0}" izlendi olarak işaretlendi.', title || tt('Kayıt')), 'success')
+      const bId = board.id
+      const rId = row.id
+      notify(tt('"{0}" izlendi olarak işaretlendi.', title || tt('Kayıt')), 'success', {
+        action: {
+          label: tt('Geri al'),
+          onClick: async () => {
+            try {
+              const now = (await api.getRows(bId)).find((x) => x.id === rId)
+              if (!now) return
+              const back = { ...now.values }
+              for (const k of changed) {
+                if (before[k] === undefined || before[k] === null) delete back[k]
+                else back[k] = before[k] as PropertyValue
+              }
+              await api.updateRow(bId, rId, { values: back, createdAt: now.createdAt, updatedAt: Date.now() }, changed)
+              notifyDataChanged(bId, 'rows')
+              notify(tt('Geri alındı.'), 'info')
+            } catch (e) {
+              notify(e instanceof Error ? e.message : tt('Geri alınamadı.'), 'danger')
+            }
+          },
+        },
+      })
       onClose()
     } catch (e) {
       notify(e instanceof Error ? e.message : tt('Kaydedilemedi.'), 'danger')
@@ -345,10 +385,10 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
     setBusy(true)
     try {
       if (inAklimda) {
-        await aklimda.remove(row.id)
+        await aklimda.remove(rowId)
         notify(tt('Aklımda listesinden çıkarıldı.'))
       } else {
-        await aklimda.addRow(board.id, row.id)
+        await aklimda.addRow(boardId, rowId)
         notify(tt('Aklımda listesine eklendi.'), 'success')
       }
       onClose()
@@ -360,7 +400,7 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
   }
 
   function rate() {
-    window.dispatchEvent(new CustomEvent('argus-ask-rating', { detail: { boardId: board.id, rowId: row.id, force: true } }))
+    window.dispatchEvent(new CustomEvent('argus-ask-rating', { detail: { boardId, rowId, force: true } }))
     onClose()
   }
 
@@ -368,24 +408,28 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
     onClose()
     // Ana Sayfa ve Arşiv "?detay=" ile detay penceresini açıyor; başka sayfalarda kaydın arşivine gidilir
     const p = location.pathname
-    if (p === '/' || p === `/board/${board.id}`) {
+    if (p === '/' || p === `/board/${boardId}`) {
       const q = new URLSearchParams(location.search)
-      q.set('detay', row.id)
+      q.set('detay', rowId)
       navigate(`${p}?${q.toString()}`)
-    } else navigate(`/board/${board.id}?detay=${encodeURIComponent(row.id)}`)
+    } else navigate(`/board/${boardId}?detay=${encodeURIComponent(rowId)}`)
   }
 
+  const loading = !data
   const actions: { key: string; icon: IconName; label: string; on: () => void; active?: boolean; disabled?: boolean }[] = [
+    // Arşiv gelene kadar İzledim ve Puan ver bekler (arşivde o sütunlar var mı henüz bilinmiyor)
+    ...(loading ? [{ key: 'izle', icon: 'check' as IconName, label: tt('İzledim'), on: () => {}, disabled: true }] : []),
     ...(durum && izlendi ? [{ key: 'izle', icon: 'check' as IconName, label: watched ? tt('İzlendi') : tt('İzledim'), on: () => void markWatched(), active: watched, disabled: watched }] : []),
     { key: 'aklimda', icon: 'bookmark', label: inAklimda ? tt('Aklımda') : tt('Aklıma ekle'), on: () => void toggleAklimda(), active: inAklimda },
-    ...(puan ? [{ key: 'puan', icon: 'star' as IconName, label: tt('Puan ver'), on: rate }] : []),
+    ...(puan || loading ? [{ key: 'puan', icon: 'star' as IconName, label: tt('Puan ver'), on: rate, disabled: loading }] : []),
     { key: 'detay', icon: 'external', label: tt('Detay'), on: details },
   ]
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title || tt('Hızlı menü')} className="fixed inset-0 z-[96] flex flex-col justify-end bg-black/60" onClick={onClose}>
       <div
-        className="rounded-t-3xl border-t border-white/10 bg-neutral-900 px-4 pt-3 shadow-2xl"
+        ref={sheetRef}
+        className="rounded-t-3xl border-t border-neutral-800 bg-neutral-900 px-4 pt-3 shadow-2xl"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)', animation: 'argus-hizli-in .22s cubic-bezier(.2,.8,.3,1)' }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -400,8 +444,8 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
               </p>
             )}
           </div>
-          <button onClick={onClose} aria-label={tt('Kapat')} className="h-9 w-9 shrink-0 rounded-full bg-neutral-800 text-lg leading-none text-neutral-300">
-            ×
+          <button onClick={onClose} aria-label={tt('Kapat')} className="h-9 w-9 shrink-0 rounded-full bg-neutral-800 text-neutral-300 flex items-center justify-center">
+            <Icon name="close" className="h-4 w-4" />
           </button>
         </div>
         <div className={`mt-4 grid gap-2 ${actions.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
@@ -411,8 +455,8 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
               onClick={a.on}
               disabled={busy || a.disabled}
               className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border py-3.5 text-[12px] font-medium transition active:scale-95 disabled:active:scale-100 ${
-                a.active ? 'border-[#00c0fa]/50 bg-[#00c0fa]/10 text-[#bdeeff]' : 'border-neutral-800 bg-neutral-800/60 text-neutral-100'
-              } ${busy && !a.active ? 'opacity-60' : ''}`}
+                a.active ? CHIP_ON : 'border-neutral-800 bg-neutral-800/60 text-neutral-100'
+              } ${(busy || (loading && a.disabled)) && !a.active ? 'opacity-60' : ''}`}
             >
               <Icon name={a.icon} className="h-6 w-6" />
               {a.label}
@@ -428,13 +472,13 @@ function QuickMenu({ boardId, rowId, onClose }: { boardId: string; rowId: string
 export default function MobileGestures() {
   useHideOnScroll()
   const { pull, phase, msg } = usePullToSync()
-  const [quick, setQuick] = useState<{ boardId: string; rowId: string } | null>(null)
-  useLongPress((boardId, rowId) => setQuick({ boardId, rowId }))
+  const [quick, setQuick] = useState<{ boardId: string; rowId: string; hint: CardHint } | null>(null)
+  useLongPress((boardId, rowId, hint) => setQuick({ boardId, rowId, hint }))
   return (
     <>
       <style>{CHROME_CSS}</style>
       <PullIndicator pull={pull} phase={phase} msg={msg} />
-      {quick && <QuickMenu key={quick.rowId} boardId={quick.boardId} rowId={quick.rowId} onClose={() => setQuick(null)} />}
+      {quick && <QuickMenu key={quick.rowId} boardId={quick.boardId} rowId={quick.rowId} hint={quick.hint} onClose={() => setQuick(null)} />}
     </>
   )
 }

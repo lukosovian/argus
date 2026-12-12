@@ -3,6 +3,8 @@ import type { Board, Row } from '../../types'
 import { titleText } from '../../types'
 import { resolveRole } from '../../lib/roles'
 import { locale, tt } from '../../lib/i18n'
+import { CHIP_ON } from '../../lib/theme'
+import Icon from '../Icon'
 
 // ARGUS Android › Takvim. Kullanıcı "takvim takvim gibi değil, Netflix uygulamasındaki gibi olsun" dedi:
 //   - üstte gerçek bir ay takvimi (izlenen günlerde nokta, yaklaşanlarda mavi halka, bugün dolu daire) —
@@ -98,14 +100,22 @@ export default function MobileMonth({
       {/* Ay takvimi */}
       <div className="rounded-2xl bg-neutral-900/70 border border-white/[0.06] p-3">
         <div className="flex items-center justify-between mb-2">
-          <button onClick={onPrev} aria-label={tt('Önceki ay')} className="h-9 w-9 rounded-full text-xl text-neutral-300 active:bg-neutral-800">
-            ‹
+          <button onClick={onPrev} aria-label={tt('Önceki ay')} className="h-9 w-9 flex items-center justify-center rounded-full text-neutral-300 active:bg-neutral-800">
+            <Icon name="chevronLeft" className="h-5 w-5" />
           </button>
-          <button onClick={onToday} className="text-[17px] font-bold capitalize text-neutral-50">
-            {monthName}
-          </button>
-          <button onClick={onNext} aria-label={tt('Sonraki ay')} className="h-9 w-9 rounded-full text-xl text-neutral-300 active:bg-neutral-800">
-            ›
+          <span className="flex min-w-0 items-center gap-2">
+            <button onClick={onToday} className="text-[17px] font-bold capitalize text-neutral-50 truncate">
+              {monthName}
+            </button>
+            {/* v1.28 (M6): başka bir aya geçilince bugüne dönmek için ayrı, görünür bir çip (ay adına dokunmak gizliydi) */}
+            {!today.startsWith(monthPrefix) && (
+              <button onClick={onToday} className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${CHIP_ON}`}>
+                {tt('Bugün')}
+              </button>
+            )}
+          </span>
+          <button onClick={onNext} aria-label={tt('Sonraki ay')} className="h-9 w-9 flex items-center justify-center rounded-full text-neutral-300 active:bg-neutral-800">
+            <Icon name="chevronRight" className="h-5 w-5" />
           </button>
         </div>
         <div className="grid grid-cols-7 text-center text-[11px] text-neutral-500 mb-1">
@@ -145,7 +155,7 @@ export default function MobileMonth({
         onClick={() => onOpenDay(selected && selected <= today ? selected : today)}
         className="w-full flex items-center justify-center gap-2 rounded-xl border border-[#00c0fa]/40 bg-[#00c0fa]/10 py-3 text-[15px] font-semibold text-[#7fdcff] active:bg-[#00c0fa]/20"
       >
-        <span className="text-xl leading-none">+</span>
+        <Icon name="plus" className="h-5 w-5" />
         {selected && selected < today
           ? tt('{0} günü izlediğini ekle', new Date(Number(selected.slice(0, 4)), Number(selected.slice(5, 7)) - 1, Number(selected.slice(8))).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }))
           : tt('Bugün izlediğini ekle')}
@@ -188,7 +198,7 @@ export default function MobileMonth({
                       <span
                         className={`block text-[13px] truncate ${ev.rewatch ? 'text-amber-400' : future ? 'text-[#7fdcff]' : ev.finished ? 'text-emerald-400' : 'text-neutral-400'}`}
                       >
-                        {ev.rewatch ? '↻ ' : ''}
+                        {ev.rewatch && <Icon name="repeat" className="mr-1 inline h-3.5 w-3.5 -translate-y-px" />}
                         {ev.sub}
                       </span>
                     )}

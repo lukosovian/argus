@@ -8,8 +8,9 @@ import { useEscape } from '../hooks/useEscape'
 import { useReducedMotion } from '../lib/reducedMotion'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { tt, fmtDate, locale } from '../lib/i18n'
-import { STAR_PATH } from './Icon'
+import Icon, { STAR_PATH } from './Icon'
 import { fontReady } from '../lib/fontReady'
+import { saveOrShareImages, SHARES_INSTEAD, type ImageFile } from '../lib/mobile/shareImage'
 
 // Flashback'in hikâye kartları — kullanıcı önce "en çarpıcı istatistikleri tek bir dikey (9:16) kart
 // olarak" istedi, sonra "bir tane değil, Spotify / YouTube gibi farklı konularda birden fazla" dedi.
@@ -716,26 +717,29 @@ export default function FlashbackStory({ data, onClose }: { data: StoryData; onC
   useDialogFocus(dialogRef)
   useEscape(true, onClose)
 
-  function save(k: number) {
-    const u = urls[k]
-    if (!u) return
-    const a = document.createElement('a')
-    a.href = u
-    a.download = `ARGUS Flashback ${data.year} - ${k + 1} ${cards[k].label}.png`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-  }
-
-  async function saveAll() {
-    setBusy(true)
-    for (let k = 0; k < cards.length; k++) {
-      save(k)
-      await new Promise((r) => setTimeout(r, 350))
+  // v1.28 (A12): telefonda <a download> çalışmıyordu (yine de "indirildi" deniyordu) — ortak yardımcı telefonda paylaş
+  // menüsünü açar (hepsi tek seferde), PC'de İndirilenler'e indirir. "İndirildi" sadece PC'de gerçekten inince.
+  const fileOf = (k: number) => `ARGUS Flashback ${data.year} - ${k + 1} ${cards[k].label}.png`
+  async function saveCards(ks: number[]) {
+    const files: ImageFile[] = []
+    for (const k of ks) {
+      const u = urls[k]
+      if (!u) continue
+      try {
+        files.push({ blob: await (await fetch(u)).blob(), name: fileOf(k) })
+      } catch {
+        /* bu kart alınamadı — atla */
+      }
     }
+    if (!files.length) return
+    setBusy(true)
+    const r = await saveOrShareImages(files, `ARGUS Flashback ${data.year}`)
     setBusy(false)
-    notify(tt('{0} kart indirildi — İndirilenler klasörüne bakabilirsin.', cards.length))
+    if (r === 'saved') notify(files.length > 1 ? tt('{0} kart indirildi — İndirilenler klasörüne bakabilirsin.', files.length) : tt('Kart indirildi — İndirilenler klasörüne bakabilirsin.'))
+    else if (r === 'failed') notify(tt('Kartlar paylaşılamadı.'), 'danger')
   }
+  const save = (k: number) => void saveCards([k])
+  const saveAll = () => void saveCards(cards.map((_, k) => k))
 
   const ready = urls.every(Boolean)
 
@@ -753,10 +757,10 @@ export default function FlashbackStory({ data, onClose }: { data: StoryData; onC
               title={ended ? tt('Bir daha oynat') : paused ? tt('Oynat') : tt('Durdur (Boşluk)')}
               className="h-9 w-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-sm"
             >
-              {ended ? '↻' : paused ? '▶' : '❚❚'}
+              <Icon name={ended ? 'refresh' : paused ? 'play' : 'pause'} className="h-4 w-4 mx-auto" />
             </button>
-            <button onClick={onClose} aria-label={tt('Kapat')} className="h-9 w-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-lg">
-              ×
+            <button onClick={onClose} aria-label={tt('Kapat')} className="h-9 w-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300">
+              <Icon name="close" className="h-4 w-4 mx-auto" />
             </button>
           </div>
         </div>
@@ -794,20 +798,28 @@ export default function FlashbackStory({ data, onClose }: { data: StoryData; onC
           {ended && (
             <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/90 to-transparent flex flex-col gap-2" onPointerUp={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
               <button onClick={saveAll} disabled={!ready || busy} style={primaryButtonStyle} className={`text-sm px-3 py-2.5 rounded-lg ${PRIMARY_BUTTON} disabled:opacity-50`}>
-                {busy ? tt('İndiriliyor…') : tt('↓ Hepsini indir ({0})', cards.length)}
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <Icon name={SHARES_INSTEAD ? 'share' : 'download'} className="h-4 w-4" />
+                  {busy ? tt('Hazırlanıyor…') : SHARES_INSTEAD ? tt('Hepsini paylaş ({0})', cards.length) : tt('Hepsini indir ({0})', cards.length)}
+                </span>
               </button>
-              <button onClick={() => goTo(0)} className="text-sm px-3 py-2 rounded-lg border border-white/30 text-white hover:border-white/60">
-                {tt('↻ Bir daha oynat')}
+              <button onClick={() => goTo(0)} className="text-sm px-3 py-2 rounded-lg border border-white/30 text-white hover:border-white/60 inline-flex items-center justify-center gap-1.5">
+                <Icon name="refresh" className="h-4 w-4" />
+                {tt('Bir daha oynat')}
               </button>
             </div>
           )}
         </div>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <button onClick={() => save(i)} disabled={!urls[i]} style={primaryButtonStyle} className={`text-sm px-3 py-2.5 rounded-lg ${PRIMARY_BUTTON} disabled:opacity-50`}>
-            {tt('↓ Bu kartı indir')}
+            <span className="inline-flex items-center justify-center gap-1.5">
+              <Icon name={SHARES_INSTEAD ? 'share' : 'download'} className="h-4 w-4" />
+              {SHARES_INSTEAD ? tt('Bu kartı paylaş') : tt('Bu kartı indir')}
+            </span>
           </button>
-          <button onClick={saveAll} disabled={!ready || busy} className="text-sm px-3 py-2.5 rounded-lg border border-neutral-700 text-neutral-200 hover:border-neutral-500 disabled:opacity-50">
-            {busy ? tt('İndiriliyor…') : ready ? tt('↓ Hepsini indir ({0})', cards.length) : tt('Hazırlanıyor…')}
+          <button onClick={saveAll} disabled={!ready || busy} className="text-sm px-3 py-2.5 rounded-lg border border-neutral-700 text-neutral-200 hover:border-neutral-500 disabled:opacity-50 inline-flex items-center justify-center gap-1.5">
+            <Icon name={SHARES_INSTEAD ? 'share' : 'download'} className="h-4 w-4" />
+            {busy ? tt('Hazırlanıyor…') : !ready ? tt('Hazırlanıyor…') : SHARES_INSTEAD ? tt('Hepsini paylaş ({0})', cards.length) : tt('Hepsini indir ({0})', cards.length)}
           </button>
         </div>
         <p className="text-[11px] text-neutral-500 text-center mt-2">{tt('Kartlar kendiliğinden ilerler. Basılı tutunca durur; sağa dokununca ileri, sola dokununca geri. 1080 × 1920, hikâyelere tam oturur.')}</p>

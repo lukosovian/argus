@@ -12,6 +12,8 @@ import { useHomeSettings } from '../../hooks/useHomeSettings'
 import { useToast } from '../../hooks/useToast'
 import { tt, ttx, locale, monthNames } from '../../lib/i18n'
 import Icon from '../Icon'
+import ScrollRow from '../ScrollRow'
+import { MOBILE } from '../../lib/mobile/ui'
 import { FbMark } from './FbLogo'
 
 // Flashback'in v1.24 bölümleri — kullanıcının sunumdan seçtikleri (F2, F4, F6, F8–F18). Hepsi "Bozuk Sinyal"
@@ -110,21 +112,42 @@ export function PersonaCard({
   small?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const timer = useRef(0)
+  const tilt = (cx: number, cy: number) => {
+    const el = ref.current
+    if (!el) return
+    window.clearTimeout(timer.current)
+    const r = el.getBoundingClientRect()
+    const x = Math.min(1, Math.max(0, (cx - r.left) / r.width))
+    const y = Math.min(1, Math.max(0, (cy - r.top) / r.height))
+    el.style.transform = `rotateY(${(x - 0.5) * 22}deg) rotateX(${(0.5 - y) * 22}deg)`
+    el.style.setProperty('--hx', `${x * 100}%`)
+    el.style.setProperty('--hy', `${y * 100}%`)
+  }
+  const reset = () => ref.current && (ref.current.style.transform = '')
+  const resetSoon = () => {
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(reset, 1200)
+  }
   const rarity = badges.length >= 3 ? tt('EFSANEVİ') : badges.length === 2 ? tt('EPİK') : badges.length === 1 ? tt('NADİR') : tt('SIRADAN')
   return (
+    // v1.28 (M7): parlama sadece fareyle oluyordu — telefonda dokunulan yere göre eğilip parlar, bırakınca bir süre sonra
+    // düzelir (dokunup sürükleyince de izler)
     <div
       className="[perspective:900px]"
-      onMouseMove={(e) => {
-        const el = ref.current
-        if (!el) return
-        const r = el.getBoundingClientRect()
-        const x = (e.clientX - r.left) / r.width
-        const y = (e.clientY - r.top) / r.height
-        el.style.transform = `rotateY(${(x - 0.5) * 22}deg) rotateX(${(0.5 - y) * 22}deg)`
-        el.style.setProperty('--hx', `${x * 100}%`)
-        el.style.setProperty('--hy', `${y * 100}%`)
+      onPointerMove={(e) => {
+        if (e.pointerType === 'mouse' || e.buttons) tilt(e.clientX, e.clientY)
       }}
-      onMouseLeave={() => ref.current && (ref.current.style.transform = '')}
+      onPointerDown={(e) => {
+        if (e.pointerType !== 'mouse') tilt(e.clientX, e.clientY)
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType !== 'mouse') resetSoon()
+      }}
+      onPointerCancel={resetSoon}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') reset()
+      }}
     >
       <div
         ref={ref}
@@ -136,7 +159,7 @@ export function PersonaCard({
         <div className={`absolute inset-0 flex flex-col ${small ? 'p-4' : 'p-5'}`}>
           <div className="flex items-center justify-between">
             <span className={`fb-wordmark whitespace-nowrap ${small ? 'text-[11px]' : 'text-[13px]'}`}>FLASHBACK {year}</span>
-            <span className={`font-bold text-amber-200 whitespace-nowrap ${small ? 'text-[8px] tracking-[0.12em]' : 'text-[9px] tracking-[0.2em]'}`}>★ {rarity}</span>
+            <span className={`font-bold text-amber-200 whitespace-nowrap inline-flex items-center gap-0.5 ${small ? 'text-[8px] tracking-[0.12em]' : 'text-[9px] tracking-[0.2em]'}`}><Icon name="star" className="h-[1.1em] w-[1.1em]" />{rarity}</span>
           </div>
           <div className={`mx-auto rounded-full p-[3px] ${small ? 'mt-4 mb-3 h-20 w-20' : 'mt-6 mb-4 h-24 w-24'}`} style={{ background: 'conic-gradient(from 200deg,#00e1ff,#ff2d8a,#ffb020,#00e1ff)' }}>
             <div className="h-full w-full rounded-full overflow-hidden bg-[#0b0d16] flex items-center justify-center">
@@ -246,6 +269,16 @@ export function Podium({ top, onOpen }: { top: TitleInfo[]; onOpen: (t: TitleInf
 export function Heatmap({ year, dayCounts }: { year: string; dayCounts: Record<string, number> }) {
   const navigate = useNavigate()
   const [hover, setHover] = useState<string | null>(null)
+  // v1.28 (M5): telefonda 365 kare ekrana sığınca okunmuyordu ve ilk dokunuş hemen Takvim'e gidiyordu. Telefonda ızgara
+  // okunur boyutta yatay kayar (bu ay görünür başlar); ilk dokunuş günün bilgisini gösterir, aynı güne ikinci dokunuş Takvim'e gider.
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (!MOBILE || !el) return
+    const now = new Date()
+    const frac = Number(year) < now.getFullYear() ? 1 : (now.getMonth() + 0.5) / 12
+    el.scrollLeft = Math.max(0, el.scrollWidth * frac - el.clientWidth / 2)
+  }, [year])
   const Y = Number(year)
   const today = new Date()
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -266,12 +299,14 @@ export function Heatmap({ year, dayCounts }: { year: string; dayCounts: Record<s
   }
   return (
     <div>
+      <div ref={scroller} className={MOBILE ? 'overflow-x-auto -mx-1 px-1 pb-1' : ''}>
+      <div className={MOBILE ? 'w-[880px]' : ''}>
       <div className="flex justify-between text-[10px] font-bold text-neutral-500 mb-2 tracking-wider">
         {monthNames('short').map((m) => (
           <span key={m}>{m.toLocaleUpperCase(locale())}</span>
         ))}
       </div>
-      <div className="grid grid-flow-col grid-rows-7 gap-[3px]" style={{ gridAutoColumns: '1fr' }} onMouseLeave={() => setHover(null)}>
+      <div className="grid grid-flow-col grid-rows-7 gap-[3px]" style={{ gridAutoColumns: '1fr' }} onMouseLeave={() => !MOBILE && setHover(null)}>
         {Array.from({ length: lead }, (_, i) => (
           <i key={`l${i}`} />
         ))}
@@ -280,15 +315,28 @@ export function Heatmap({ year, dayCounts }: { year: string; dayCounts: Record<s
             key={c.d}
             disabled={c.future}
             onMouseEnter={() => setHover(c.d)}
-            onClick={() => navigate(`/takvim?ay=${c.d.slice(0, 7)}&gun=${c.d}`)}
+            onClick={() => {
+              if (MOBILE && hover !== c.d) return setHover(c.d)
+              navigate(`/takvim?ay=${c.d.slice(0, 7)}&gun=${c.d}`)
+            }}
             aria-label={label(c.d)}
-            className="aspect-square rounded-[3px] disabled:cursor-default"
+            className={`aspect-square rounded-[3px] disabled:cursor-default ${MOBILE && hover === c.d ? 'ring-2 ring-white' : ''}`}
             style={c.future ? { outline: '1px dashed rgba(255,255,255,0.08)', outlineOffset: -1 } : { background: color[lvl(c.n)], boxShadow: lvl(c.n) === 'l4' ? '0 0 8px #00c0fa' : undefined }}
           />
         ))}
       </div>
+      </div>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
-        <span className="text-sm text-neutral-300 min-h-[20px]">{hover ? label(hover) : tt('Bir günün üstüne gel; tıklayınca Takvim\'de o gün açılır.')}</span>
+        <span className="text-sm text-neutral-300 min-h-[20px]">
+          {hover
+            ? MOBILE
+              ? `${label(hover)} · ${tt('Takvim için bir daha dokun')}`
+              : label(hover)
+            : MOBILE
+              ? tt('Bir güne dokun; bir daha dokununca Takvim\'de o gün açılır.')
+              : tt('Bir günün üstüne gel; tıklayınca Takvim\'de o gün açılır.')}
+        </span>
         <span className="flex items-center gap-1.5 text-[11px] text-neutral-500">
           {tt('az')}
           {Object.values(color).map((c) => (
@@ -352,7 +400,7 @@ export function Guess({ year, real, what }: { year: string; real: number; what: 
           </div>
           <p className="text-neutral-200">
             {close
-              ? tt('🎯 Neredeyse tam! Kendini çok iyi tanıyorsun.')
+              ? <span className="inline-flex items-center gap-1.5"><Icon name="target" className="h-4 w-4 fb-accent" />{tt('Neredeyse tam! Kendini çok iyi tanıyorsun.')}</span>
               : done < real
                 ? tt('Kendine haksızlık etme, {0} tane daha fazla izledin.', diff)
                 : tt('Biraz abarttın, {0} tane daha az.', diff)}
@@ -528,7 +576,7 @@ export function Dropped({ board, items, onOpen }: { board: Board; items: TitleIn
   const line = lines[items.length % lines.length]
   return (
     <div>
-      <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+      <ScrollRow className="gap-3 pb-2 -mx-1 px-1">
         {items.slice(0, 10).map((t) => {
           const inAk = Boolean(ak.items[t.row.id])
           return (
@@ -550,12 +598,12 @@ export function Dropped({ board, items, onOpen }: { board: Board; items: TitleIn
                 }}
                 className="text-[11px] text-[#7fe9ff] hover:underline disabled:text-neutral-500 disabled:no-underline"
               >
-                {inAk ? tt('Aklımda ✓') : tt('Bir şans daha ver')}
+                {inAk ? <span className="inline-flex items-center gap-1">{tt('Aklımda')}<Icon name="check" className="h-3 w-3" /></span> : tt('Bir şans daha ver')}
               </button>
             </div>
           )
         })}
-      </div>
+      </ScrollRow>
       <p className="text-neutral-300 mt-3">
         {ttx('Bu yıl {0} şeyi yarıda bıraktın.', items.length)} {line}
       </p>
@@ -595,8 +643,9 @@ export function Tickets({ items }: { items: Bilet[] }) {
           {cinema && <p>{tt('En sık gittiğin salon: {0}', cinema)}</p>}
           {who && <p>{tt('En çok kiminle: {0}', who)}</p>}
         </div>
-        <Link to="/koleksiyon?sekme=biletler" className="inline-block mt-3 text-sm text-[#7fe9ff] hover:underline">
-          {tt('Biletlerim\'de gör ›')}
+        <Link to="/koleksiyon?sekme=biletler" className="inline-flex items-center gap-0.5 mt-3 text-sm text-[#7fe9ff] hover:underline">
+          {tt('Biletlerim\'de gör')}
+          <Icon name="chevronRight" className="h-3.5 w-3.5" />
         </Link>
       </div>
       <div className="relative h-[190px] w-[300px] max-w-full mx-auto">
@@ -720,7 +769,7 @@ export function NextGoal({ year, done }: { year: string; done: number }) {
           <p className="fb-title text-5xl">
             {done} / {mine}
           </p>
-          <p className="text-neutral-200 mt-1">{done >= mine ? tt('Hedefini tuttun! 🎉') : tt('Hedefe {0} kaldı.', mine - done)}</p>
+          <p className="text-neutral-200 mt-1">{done >= mine ? <span className="inline-flex items-center gap-1.5">{tt('Hedefini tuttun!')}<Icon name="party" className="h-4 w-4 fb-accent" /></span> : tt('Hedefe {0} kaldı.', mine - done)}</p>
         </div>
       ) : (
         <div>
@@ -751,7 +800,7 @@ export function NextGoal({ year, done }: { year: string; done: number }) {
           className="rounded-full px-5 py-2 text-sm font-bold text-white"
           style={{ background: 'linear-gradient(90deg,#00b8d9,#ff2d8a)' }}
         >
-          {saved === n ? tt('Kaydedildi ✓') : tt('Hedefi kaydet')}
+          {saved === n ? <span className="inline-flex items-center gap-1">{tt('Kaydedildi')}<Icon name="check" className="h-3.5 w-3.5" /></span> : tt('Hedefi kaydet')}
         </button>
       </div>
     </div>

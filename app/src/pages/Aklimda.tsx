@@ -21,6 +21,11 @@ import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import Select from '../components/Select'
 import { AKLIMDA_LIMITS } from '../hooks/useAklimda'
+import { CHIP_OFF, CHIP_ON } from '../lib/theme'
+
+// v1.28 (M7): öneriler hep gri, düğmeler sadece fareyle üstüne gelince çıkıyordu; dokunmatik ekranda (fare yok)
+// hiç görünmüyordu. Dokunmatikte hep açık; klavyeyle gezerken de (odak) görünür.
+const TOUCH = MOBILE || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: none)').matches))
 
 // Aklımda — kullanıcı "ARGUS'u açıyorum karşıma bir film çıkıyor, bunu izlesem mi diyorum ama not etmeyince aklımdan
 // gidiyor" dedi. Detay penceresinde (ve TMDB önizlemesinde) "Aklımda tut" dediğin her şey burada. Arşivdeki
@@ -261,7 +266,8 @@ export default function Aklimda() {
               <button
                 key={f.id}
                 onClick={() => setFilter(f.id)}
-                className={`text-xs rounded-full px-3 py-1.5 border transition ${filter === f.id ? 'border-[#00c0fa] text-[#7fdcff] bg-[#00c0fa]/15' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+                aria-pressed={filter === f.id}
+                className={`text-xs rounded-full px-3 py-1.5 transition ${filter === f.id ? CHIP_ON : CHIP_OFF}`}
               >
                 {f.label} <span className="opacity-60">{counts[f.id] ?? 0}</span>
               </button>
@@ -310,14 +316,15 @@ export default function Aklimda() {
                   )}
                   {/* Bilgisayarda düğmeler afişin üstüne gelince çıkar; telefonda altta kalır */}
                   {!MOBILE && (
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1 p-2 pt-10 bg-gradient-to-t from-black/95 via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1 p-2 pt-10 bg-gradient-to-t from-black/95 via-black/60 to-transparent transition-opacity ${TOUCH ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
                       {canAdd && (
                         <button
                           onClick={() => toWatchlist(e)}
                           disabled={busy === e.key}
-                          className="pointer-events-auto text-[11px] font-semibold rounded-md bg-violet-600 hover:bg-violet-500 text-white py-1.5 transition disabled:opacity-50"
+                          className="pointer-events-auto inline-flex items-center justify-center gap-1 text-[11px] font-semibold rounded-md bg-violet-600 hover:bg-violet-500 text-white py-1.5 transition disabled:opacity-50"
                         >
-                          {busy === e.key ? tt('Ekleniyor...') : tt('+ İzlenecek')}
+                          {busy !== e.key && <Icon name="plus" className="h-3 w-3" />}
+                          {busy === e.key ? tt('Ekleniyor...') : tt('İzlenecek')}
                         </button>
                       )}
                       <button
@@ -338,9 +345,10 @@ export default function Aklimda() {
                     <button
                       onClick={() => toWatchlist(e)}
                       disabled={busy === e.key}
-                      className="flex-1 text-[11px] rounded-md border border-neutral-700 text-neutral-200 hover:border-[#00c0fa] hover:text-[#7fdcff] py-1 transition disabled:opacity-50"
+                      className="flex-1 inline-flex items-center justify-center gap-1 text-[11px] rounded-md border border-neutral-700 text-neutral-200 hover:border-[#00c0fa] hover:text-[#7fdcff] py-1 transition disabled:opacity-50"
                     >
-                      {busy === e.key ? tt('Ekleniyor...') : tt('+ İzlenecek')}
+                      {busy !== e.key && <Icon name="plus" className="h-3 w-3" />}
+                      {busy === e.key ? tt('Ekleniyor...') : tt('İzlenecek')}
                     </button>
                   )}
                   <button
@@ -378,7 +386,7 @@ export default function Aklimda() {
                       alt={s.title}
                       loading="lazy"
                       decoding="async"
-                      className="absolute inset-0 w-full h-full object-cover [filter:grayscale(.6)_brightness(.45)] transition duration-300 group-hover:[filter:none] group-hover:scale-105"
+                      className={`absolute inset-0 w-full h-full object-cover transition duration-300 ${TOUCH ? '[filter:brightness(.8)]' : '[filter:grayscale(.6)_brightness(.45)] group-hover:[filter:none] group-focus-within:[filter:none] group-hover:scale-105'}`}
                     />
                   </button>
                   <button

@@ -4,6 +4,8 @@ import type { SavedView } from '../../types'
 import { useToast } from '../../hooks/useToast'
 import { useEscape } from '../../hooks/useEscape'
 import { tt } from '../../lib/i18n'
+import { useSheetDragClose } from '../../lib/mobile/swipeClose'
+import Icon from '../Icon'
 
 // ARGUS Android › Arşiv: bilgisayarda kaydedilen görünümler ("Bu yıl izlediklerim", "Yarım kalanlar"…) telefonda da
 // (v1.26). Netflix uygulamasındaki kategori çipleri gibi yana kayan çipler: dokununca uygulanır (seçiliyken bir daha
@@ -36,6 +38,9 @@ export default function MobileViewChips({
   const [draft, setDraft] = useState('')
   const press = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ t: null, fired: false, x: 0, y: 0 })
   useEscape(Boolean(sheet), () => setSheet(null))
+  // v1.28 (M3): alttan açılan sayfa aşağı sürükleyince kapanır
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useSheetDragClose(sheetRef, () => setSheet(null), Boolean(sheet))
   useEffect(() => () => {
     if (press.current.t) clearTimeout(press.current.t)
   }, [])
@@ -114,8 +119,9 @@ export default function MobileViewChips({
           )
         })}
         {showSave && (
-          <button onClick={() => openName(null)} className="shrink-0 whitespace-nowrap rounded-full border border-dashed border-[#00c0fa]/60 px-3.5 py-1.5 text-sm text-[#bdeeff]">
-            + {tt('Bu görünümü kaydet')}
+          <button onClick={() => openName(null)} className="shrink-0 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-[#00c0fa]/60 px-3.5 py-1.5 text-sm text-[#7fdcff]">
+            <Icon name="plus" className="h-3.5 w-3.5" />
+            {tt('Bu görünümü kaydet')}
           </button>
         )}
       </div>
@@ -124,7 +130,8 @@ export default function MobileViewChips({
         createPortal(
           <div role="dialog" aria-modal="true" className="fixed inset-0 z-[96] flex flex-col justify-end bg-black/60" onClick={() => setSheet(null)}>
             <div
-              className="rounded-t-3xl border-t border-white/10 bg-neutral-900 px-4 pt-3 shadow-2xl"
+              ref={sheetRef}
+              className="rounded-t-3xl border-t border-neutral-800 bg-neutral-900 px-4 pt-3 shadow-2xl"
               style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)', animation: 'argus-toast-in .2s ease-out' }}
               onClick={(e) => e.stopPropagation()}
             >

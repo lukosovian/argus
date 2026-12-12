@@ -5,6 +5,8 @@ import { useToast } from '../hooks/useToast'
 import SectionTitle from './SectionTitle'
 import Select from './Select'
 import { tt } from '../lib/i18n'
+import Icon from './Icon'
+import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 
 // Detay penceresindeki "Müzikler": içerikte hangi dakikada hangi şarkı çaldı. Kullanıcı "Nook'un Hum'u
 // izlediğim dizilerin filmlerin içindeki müzikleri bulsun, hangi dakikada hangi müzik çaldığı detay
@@ -14,6 +16,10 @@ import { tt } from '../lib/i18n'
 
 const PREVIEW = 8
 const POLL_MS = 15_000
+// v1.28 (S10): şarkı silme anında oluyordu — artık "Geri al" süresi boyunca bekletilir, sonra gerçekten silinir.
+// Bekleyenler yenilemede (POLL) geri gelmesin diye burada tutulur (pencere kapansa da silme yine yapılır).
+const UNDO_MS = 12_000
+const pendingDeletes = new Set<string>()
 
 // 754000 → "12:34", 4000000 → "1:06:40"
 function formatAt(ms: number) {
@@ -117,7 +123,7 @@ function AddSongForm({
         <button type="button" onClick={onClose} className="text-sm text-neutral-400 hover:text-neutral-100 px-3 py-1.5 transition">
           {tt('Kapat')}
         </button>
-        <button type="submit" disabled={saving} className="text-sm font-medium text-white bg-[#3fa9ff] hover:bg-[#5bb6ff] disabled:opacity-50 rounded-lg px-4 py-1.5 transition">
+        <button type="submit" disabled={saving} style={primaryButtonStyle} className={`text-sm rounded-lg px-4 py-1.5 ${PRIMARY_BUTTON}`}>
           {saving ? tt('Ekleniyor...') : tt('Ekle')}
         </button>
       </div>
@@ -170,9 +176,10 @@ function SongRow({ song, onDelete }: { song: Song; onDelete: () => void }) {
         <button
           onClick={onDelete}
           title={tt('Yanlış şarkı — sil')}
+          aria-label={tt('Yanlış şarkı — sil')}
           className="h-7 w-7 rounded-full text-neutral-500 hover:text-red-300 hover:bg-red-500/10 flex items-center justify-center transition"
         >
-          ×
+          <Icon name="close" className="h-3.5 w-3.5" />
         </button>
       </span>
     </li>
@@ -190,7 +197,7 @@ export default function SongsSection({ rowId, seasons }: { rowId: string; season
     api
       .getSongs(rowId)
       .then((list) => {
-        setSongs(list)
+        setSongs(list.filter((s) => !pendingDeletes.has(s.id)))
         setLoaded(true)
       })
       .catch(() => {})
@@ -232,14 +239,42 @@ export default function SongsSection({ rowId, seasons }: { rowId: string; season
     return out
   }, [songs, seasons])
 
-  async function remove(song: Song) {
+  function remove(song: Song) {
+    pendingDeletes.add(song.id)
     setSongs((prev) => prev.filter((s) => s.id !== song.id))
-    try {
-      await api.deleteSong(rowId, song.id)
-    } catch (e) {
-      notify(e instanceof Error ? e.message : tt('Silinemedi.'), 'danger')
-      load()
-    }
+    let state: 'waiting' | 'undone' | 'deleted' = 'waiting'
+    const timer = window.setTimeout(() => {
+      if (state !== 'waiting') return
+      state = 'deleted'
+      api
+        .deleteSong(rowId, song.id)
+        .catch((e) => notify(e instanceof Error ? e.message : tt('Silinemedi.'), 'danger'))
+        .finally(() => {
+          pendingDeletes.delete(song.id)
+          load()
+        })
+    }, UNDO_MS)
+    notify(tt('"{0}" silindi.', song.title), 'info', {
+      action: {
+        label: tt('Geri al'),
+        onClick: () => {
+          if (state === 'waiting') {
+            state = 'undone'
+            window.clearTimeout(timer)
+            pendingDeletes.delete(song.id)
+            load()
+            return
+          }
+          if (state !== 'deleted') return
+          // Bildirim fareyle bekletildiyse silme olmuş olabilir: şarkı yeniden eklenir
+          state = 'undone'
+          api
+            .addSong(rowId, { key: song.key, title: song.title, artist: song.artist, season: song.season, episode: song.episode, atMs: song.atMs, manual: true })
+            .then(load)
+            .catch((e) => notify(e instanceof Error ? e.message : tt('Geri alınamadı.'), 'danger'))
+        },
+      },
+    })
   }
 
   if (!loaded) return null
@@ -256,9 +291,10 @@ export default function SongsSection({ rowId, seasons }: { rowId: string; season
   const addButton = !adding && (
     <button
       onClick={() => setAdding(true)}
-      className="text-xs text-neutral-300 hover:text-neutral-50 border border-neutral-700 hover:border-neutral-500 rounded-full px-3 py-1 transition"
+      className="inline-flex items-center gap-1 text-xs text-neutral-300 hover:text-neutral-50 border border-neutral-700 hover:border-neutral-500 rounded-full px-3 py-1 transition"
     >
-      {tt('+ Müzik ekle')}
+      <Icon name="plus" className="h-3 w-3" />
+      {tt('Müzik ekle')}
     </button>
   )
 

@@ -553,4 +553,64 @@ public class ArgusPlugin extends Plugin {
             call.reject(String.valueOf(e.getMessage()));
         }
     }
+
+    // ---- v1.28 (A12): görsel kartı paylaşma. WebView'da <a download> çalışmıyor (DownloadListener yok); arayüz PNG'yi
+    // base64 gönderir, önbellekteki "paylas" klasörüne yazılır, FileProvider adresiyle Android'in paylaş menüsü açılır
+    // (Galeri'ye kaydet, WhatsApp…). { files: [{ name, data }], title } — birden çok dosya tek paylaşımda gider.
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        final JSArray arr = call.getArray("files", new JSArray());
+        final String title = call.getString("title", "");
+        if (arr.length() == 0 || getActivity() == null) {
+            call.reject("no-files");
+            return;
+        }
+        requests.execute(() -> {
+            try {
+                Context ctx = getContext();
+                File dir = new File(ctx.getCacheDir(), "paylas");
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("mkdir");
+                // Bir saatten eski paylaşım dosyalarını temizle (yeni açılan paylaşım hâlâ okuyor olabilir, onlara dokunma)
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 3600_000L) f.delete();
+                ArrayList<android.net.Uri> uris = new ArrayList<>();
+                for (int k = 0; k < arr.length(); k++) {
+                    JSONObject o = arr.getJSONObject(k);
+                    String name = o.optString("name", "ARGUS.png").replaceAll("[\\\\/:*?\"<>|]", "");
+                    if (name.isEmpty()) name = "ARGUS.png";
+                    byte[] bytes = android.util.Base64.decode(o.getString("data"), android.util.Base64.DEFAULT);
+                    File f = new File(dir, name);
+                    try (FileOutputStream out = new FileOutputStream(f)) {
+                        out.write(bytes);
+                    }
+                    uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", f));
+                }
+                Intent send;
+                if (uris.size() == 1) {
+                    send = new Intent(Intent.ACTION_SEND);
+                    send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+                } else {
+                    send = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                    send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                }
+                send.setType("image/png");
+                android.content.ClipData clip = android.content.ClipData.newRawUri(title, uris.get(0));
+                for (int k = 1; k < uris.size(); k++) clip.addItem(new android.content.ClipData.Item(uris.get(k)));
+                send.setClipData(clip);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final Intent chooser = Intent.createChooser(send, title.isEmpty() ? null : title);
+                chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        getActivity().startActivity(chooser);
+                        call.resolve();
+                    } catch (Exception e) {
+                        call.reject(String.valueOf(e.getMessage()));
+                    }
+                });
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
 }

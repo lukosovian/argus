@@ -1,6 +1,6 @@
-import { useState, type ComponentType } from 'react'
+import { useState } from 'react'
 import { searchFold } from '../lib/search'
-import Icon from '../components/Icon'
+import Icon, { type IconName } from '../components/Icon'
 import { useSearchParams } from 'react-router-dom'
 import { BRAND_GRADIENT } from '../lib/theme'
 import ArchivesPanel from '../components/settings/ArchivesPanel'
@@ -13,73 +13,13 @@ import { tt } from '../lib/i18n'
 
 type Tab = 'veritabani' | 'ana-sayfa' | 'uygulama' | 'profil' | 'acilis'
 
-function DatabaseIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <ellipse cx="12" cy="5" rx="8" ry="3" />
-      <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
-      <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
-    </svg>
-  )
-}
-
-function HomeGearIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
-    </svg>
-  )
-}
-
-function UserIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20c0-4.2 3.6-7 8-7s8 2.8 8 7" />
-    </svg>
-  )
-}
-
-function MonitorIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8M12 16v4" />
-    </svg>
-  )
-}
-
-const TABS: { key: Tab; label: string; hint: string; icon: ComponentType }[] = [
-  { key: 'veritabani', label: tt('Veritabanı'), hint: tt('Arşivler, şablonlar, içe aktarma, API'), icon: DatabaseIcon },
-  { key: 'ana-sayfa', label: tt('Ana Sayfa Ayarları'), hint: tt('Görünüm, sayfalar, modlar, Ne İzlesem'), icon: HomeGearIcon },
-  { key: 'uygulama', label: tt('Uygulama Ayarları'), hint: tt('Başlangıç, kapatma, tepsi'), icon: MonitorIcon },
-  { key: 'profil', label: tt('Profil Ayarları'), hint: tt('Profil ekle, düzenle, değiştir'), icon: UserIcon },
-  { key: 'acilis', label: tt('Açılış'), hint: tt('Giriş animasyonu, açılış penceresi'), icon: SparkleIcon },
+const TABS: { key: Tab; label: string; hint: string; icon: IconName }[] = [
+  // v1.28: sekme ikonları çizgi ikonlardı (biri dolguluydu); hepsi dolgulu ortak ikona geçti
+  { key: 'veritabani', label: tt('Veritabanı'), hint: tt('Arşivler, şablonlar, içe aktarma, API'), icon: 'layers' },
+  { key: 'ana-sayfa', label: tt('Ana Sayfa Ayarları'), hint: tt('Görünüm, sayfalar, modlar, Ne İzlesem'), icon: 'home' },
+  { key: 'uygulama', label: tt('Uygulama Ayarları'), hint: tt('Başlangıç, kapatma, tepsi'), icon: 'gear' },
+  { key: 'profil', label: tt('Profil Ayarları'), hint: tt('Profil ekle, düzenle, değiştir'), icon: 'person' },
+  { key: 'acilis', label: tt('Açılış'), hint: tt('Giriş animasyonu, açılış penceresi'), icon: 'sparkle' },
 ]
 
 // Ayar arama dizini (v1.23.3, öneri Y1): "yedek" yazınca ilgili ayarlar ve hangi sekmede oldukları çıkar,
@@ -125,10 +65,6 @@ const SEARCH: { label: string; tab: Tab; alt?: string; tur?: string; where: stri
   { label: tt('Bozuk dosyayı kurtar'), tab: 'veritabani', alt: 'yedek', where: tt('Veritabanı › Yedekleme'), words: 'bozuk kurtar okunamadı dosya' },
 ]
 
-function SparkleIcon() {
-  return <Icon name="sparkle" className="h-5 w-5" />
-}
-
 function isTab(v: string | null): v is Tab {
   return TABS.some((t) => t.key === v)
 }
@@ -172,7 +108,8 @@ export default function Boards() {
 
       <div className="flex flex-col md:flex-row gap-5 md:gap-8 items-stretch md:items-start">
         <div className="md:w-64 shrink-0 md:sticky md:top-24 space-y-3">
-        <label className="hidden md:flex items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-neutral-500 focus-within:border-[#00c0fa]/60 transition">
+        {/* v1.28: arama eskiden telefonda gizliydi (hidden md:flex); artık her ekranda görünür */}
+        <label className="flex items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 px-3 py-2 text-neutral-500 focus-within:border-[#00c0fa]/60 transition">
           <Icon name="search" className="h-4 w-4 shrink-0" />
           <input
             value={q}
@@ -183,7 +120,7 @@ export default function Boards() {
           />
         </label>
         {q.trim() && (
-          <div className="hidden md:block overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/80">
+          <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/80">
             {hits.length === 0 && <p className="px-3 py-2.5 text-xs text-neutral-500">{tt('Bu adla bir ayar bulunamadı.')}</p>}
             {hits.map((h) => (
               <button
@@ -201,7 +138,7 @@ export default function Boards() {
           </div>
         )}
         <nav className="flex md:flex-col gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
-          {TABS.map(({ key, label, hint, icon: Icon }) => {
+          {TABS.map(({ key, label, hint, icon }) => {
             const active = tab === key
             return (
               <button
@@ -224,7 +161,7 @@ export default function Boards() {
                     active ? 'bg-[#00c0fa]/15 text-[#00c0fa]' : 'bg-neutral-900 border border-neutral-800 text-neutral-400'
                   }`}
                 >
-                  <Icon />
+                  <Icon name={icon} className="h-5 w-5" />
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-medium whitespace-nowrap">{label}</span>

@@ -144,7 +144,7 @@ export default function PendingChanges({ onClose }: { onClose: () => void }) {
                 {title(it.info)}
                 <p className="text-xs text-neutral-500">{fmtTime(it.op.at)}</p>
               </div>
-              <button onClick={() => void removePending(it)} disabled={s.status === 'syncing'} className="shrink-0 text-xs text-neutral-400 disabled:opacity-40">
+              <button onClick={() => void removePending(it)} disabled={s.status === 'syncing'} className="-my-1.5 -mr-2 shrink-0 min-h-9 px-3 text-xs text-neutral-400 disabled:opacity-40">
                 {tt('Sil')}
               </button>
             </div>
@@ -167,7 +167,7 @@ export default function PendingChanges({ onClose }: { onClose: () => void }) {
                       <div key={i} className="rounded-lg bg-neutral-950/60 px-2.5 py-2 text-xs">
                         <p className="font-medium text-neutral-200">{fl.name}</p>
                         <p className="mt-0.5 text-neutral-400">
-                          <span className="text-neutral-500">{tt("PC'de:")}</span> <span className="text-[#bdeeff]">{fl.pc}</span>
+                          <span className="text-neutral-500">{tt("PC'de:")}</span> <span className="text-[#7fdcff]">{fl.pc}</span>
                         </p>
                         <p className="text-neutral-400">
                           <span className="text-neutral-500">{tt('Telefonda:')}</span> <span className="text-amber-200">{fl.phone}</span>
@@ -180,7 +180,7 @@ export default function PendingChanges({ onClose }: { onClose: () => void }) {
                   <button onClick={() => void resolveSkipped(it, false)} disabled={busy} className={btn}>
                     {tt("PC'deki kalsın")}
                   </button>
-                  <button onClick={() => void resolveSkipped(it, true)} disabled={busy} className={`${btn} !border-[#00c0fa]/50 !text-[#bdeeff]`}>
+                  <button onClick={() => void resolveSkipped(it, true)} disabled={busy} className="rounded-lg border border-[#00c0fa]/50 bg-neutral-800/60 px-3 py-1.5 text-xs text-[#7fdcff] disabled:opacity-50">
                     {it.s.deleted ? tt('Telefondakiyle geri getir') : tt('Telefondakini kullan')}
                   </button>
                 </div>

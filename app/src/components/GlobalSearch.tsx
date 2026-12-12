@@ -11,6 +11,7 @@ import { HomeCard } from '../pages/AnaSayfa'
 import { tt, ttx } from '../lib/i18n'
 import { MOBILE } from '../lib/mobile/ui'
 import Icon from './Icon'
+import ModalClose from './ModalClose'
 import VoiceSearchButton from './mobile/VoiceSearchButton'
 import { useEscape } from '../hooks/useEscape'
 import { searchFold } from '../lib/search'
@@ -113,6 +114,10 @@ export default function GlobalSearch() {
   }, [openedIds, rows])
   const titleResults = results.filter((r) => r.score <= 1).map((r) => r.row)
   const otherResults = results.filter((r) => r.score > 1).map((r) => r.row)
+  // v1.28 (N2): ↑/↓ ile sonuçlarda gezinme — sıra ekrandaki gibi: önce kişiler/etiketler, sonra kayıtlar.
+  // -1 = hiçbiri seçili değil (Enter o zaman ilk sonucu açar). Aranan değişince baştan.
+  const [navIndex, setNavIndex] = useState(-1)
+  useEffect(() => setNavIndex(-1), [query])
 
   // Aranan şey bir oyuncuya, türe, ülkeye… (seçim sütunlarının değerleri) uyuyorsa onları da ayrı bir
   // satırda göster — tıklayınca o değerin listesi açılır (detay penceresindeki oyuncu tıklamasıyla aynı).
@@ -167,6 +172,44 @@ export default function GlobalSearch() {
       setQ('')
     }
   }, [searchParams])
+
+  // Gezinilebilir sonuçların düz listesi (bkz. navIndex)
+  const navCount = tagMatches.length + titleResults.length + otherResults.length
+  function openNav(i: number) {
+    if (i < 0 || i >= navCount) return
+    if (i < tagMatches.length) {
+      const t = tagMatches[i]
+      openTag(t.prop.id, t.opt.id)
+      return
+    }
+    const rest = [...titleResults, ...otherResults]
+    const row = rest[i - tagMatches.length]
+    if (row) openResult(row.id)
+  }
+  function onInputKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      close()
+      return
+    }
+    if (!query || navCount === 0) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setNavIndex((i) => Math.min(navCount - 1, i + 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setNavIndex((i) => Math.max(-1, i - 1))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      openNav(navIndex < 0 ? 0 : navIndex)
+    }
+  }
+  // Seçili etiket hapı görünür alana kaysın (kayıt kartları bunu HomeCard'ın highlighted'ıyla kendisi yapıyor)
+  const tagRowRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (navIndex < 0 || navIndex >= tagMatches.length) return
+    tagRowRef.current?.children[navIndex]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [navIndex, tagMatches.length])
 
   // Kutu açık ama BOŞSA (henüz bir sonuç paneli yokken) başka bir yere tıklamak kapatsın —
   // sonuç paneli varken (query doluyken) kasıtlı olarak kapatmıyoruz: o panel `createPortal`
@@ -227,7 +270,10 @@ export default function GlobalSearch() {
     navigate(`/?filterProp=${propertyId}&filterOption=${optionId}`)
   }
 
+  // v1.28 (N2): bir sonuç açılınca arama katmanı da kapanıyor — eskiden detay penceresi kapanınca arama sonuçları
+  // ekranda kalıyor, kullanıcı aramayı ayrıca kapatmak zorunda kalıyordu.
   function openResult(rowId: string) {
+    close()
     navigate(`/?detay=${rowId}`)
   }
 
@@ -235,8 +281,9 @@ export default function GlobalSearch() {
     setOpen(false)
     setQ('')
   }
-  // Telefonda geri tuşu tam ekran aramayı kapatsın
-  useEscape(MOBILE && open, close)
+  // Telefonda geri tuşu tam ekran aramayı kapatsın; v1.28 (N2): bilgisayarda da Esc her durumda kapatır
+  // (eskiden sadece yazı kutusu odaktayken çalışıyordu)
+  useEscape(open, close)
 
   // Telefonda: arama tam ekran ayrı bir sayfada açılır (kullanıcı "arama kısmı yeni ekrana açılabilir" dedi)
   if (MOBILE) {
@@ -252,8 +299,8 @@ export default function GlobalSearch() {
           createPortal(
             <div className="fixed inset-0 z-[60] bg-neutral-950 flex flex-col" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
               <div className="flex items-center gap-2 px-3 h-16 shrink-0">
-                <button onClick={close} aria-label={tt('Kapat')} className="h-10 w-10 shrink-0 flex items-center justify-center rounded-full text-neutral-200 text-2xl active:bg-neutral-800">
-                  ‹
+                <button onClick={close} aria-label={tt('Kapat')} className="h-10 w-10 shrink-0 flex items-center justify-center rounded-full text-neutral-200 active:bg-neutral-800">
+                  <Icon name="chevronLeft" className="h-6 w-6" />
                 </button>
                 <label className="flex-1 min-w-0 flex items-center gap-2 rounded-full bg-neutral-900 border border-neutral-800 px-4 h-11 text-neutral-500">
                   <Icon name="search" className="h-5 w-5" />
@@ -266,8 +313,8 @@ export default function GlobalSearch() {
                     className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-neutral-100 placeholder:text-neutral-500"
                   />
                   {q && (
-                    <button onClick={() => setQ('')} className="text-neutral-500 text-xl leading-none">
-                      ×
+                    <button onClick={() => setQ('')} aria-label={tt('Aramayı temizle')} className="text-neutral-500">
+                      <Icon name="close" className="h-4 w-4" />
                     </button>
                   )}
                   {/* v1.27 (T3): sesle arama — söylenen kutuya yazılır */}
@@ -300,8 +347,8 @@ export default function GlobalSearch() {
                                 </span>
                                 <span className="flex-1 min-w-0 text-[15px] text-neutral-100 line-clamp-2">{titleP ? titleText(titleP, r.values[titleP.id]) : ''}</span>
                               </button>
-                              <button onClick={() => forgetOpened(r.id)} aria-label={tt('Listeden çıkar')} className="h-10 w-10 shrink-0 flex items-center justify-center rounded-full text-neutral-500 text-xl active:bg-neutral-800">
-                                ×
+                              <button onClick={() => forgetOpened(r.id)} aria-label={tt('Listeden çıkar')} className="h-10 w-10 shrink-0 flex items-center justify-center rounded-full text-neutral-500 active:bg-neutral-800">
+                                <Icon name="close" className="h-4 w-4" />
                               </button>
                             </div>
                           ))}
@@ -387,7 +434,9 @@ export default function GlobalSearch() {
             onChange={(e) => setQ(e.target.value)}
             placeholder={tt('Film, dizi, oyuncu, tür ara…')}
             disabled={!board}
-            onKeyDown={(e) => e.key === 'Escape' && close()}
+            onKeyDown={onInputKey}
+            role="combobox"
+            aria-expanded={Boolean(query)}
             className="w-52 sm:w-72 rounded-full bg-neutral-900 border border-neutral-700 pl-4 pr-8 py-2 text-neutral-100 outline-none focus:border-[#00c0fa] focus:ring-2 focus:ring-[#00c0fa]/20 text-sm disabled:opacity-50 shadow-lg shadow-black/30 transition"
           />
           {q && (
@@ -396,9 +445,7 @@ export default function GlobalSearch() {
               title={tt('Aramayı temizle')}
               className="absolute right-2 h-5 w-5 flex items-center justify-center rounded-full text-neutral-500 hover:text-neutral-50 hover:bg-neutral-700 transition"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-3.5 w-3.5">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
+              <Icon name="close" className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
@@ -438,20 +485,27 @@ export default function GlobalSearch() {
         createPortal(
           <div className="fixed inset-x-0 top-16 bottom-0 z-30 bg-neutral-950 overflow-y-auto">
             <div className="px-4 py-6 space-y-8">
-              <p className="text-sm text-neutral-500">
+              {/* v1.28 (N2): katmanın görünür bir kapat düğmesi yoktu (sadece Esc / kutuyu temizlemek) */}
+              <div className="flex items-start gap-3">
+              <p className="flex-1 text-sm text-neutral-500">
                 {ttx('{0} için {1}', <span className="text-neutral-100 font-semibold">"{q}"</span>, results.length + tagMatches.length > 0 ? tt('{0} kayıt{1} bulundu', results.length, tagMatches.length ? tt(' ve {0} kişi/etiket', tagMatches.length) : '') : tt('bir şey bulunamadı'))}
                 {results.length >= MAX_RESULTS && <span className="text-neutral-600">{' '}{ttx('(ilk {0} gösteriliyor)', MAX_RESULTS)}</span>}
+                <span className="block text-xs text-neutral-600 mt-0.5">{tt('Ok tuşlarıyla gez, Enter ile aç, Esc ile kapat')}</span>
               </p>
+              <ModalClose onClick={close} />
+              </div>
 
               {tagMatches.length > 0 && (
                 <section>
                   <h2 className="text-lg font-semibold text-neutral-100 mb-3">{tt('Kişiler ve etiketler')}</h2>
-                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                    {tagMatches.map(({ prop, opt, count }) => (
+                  <div ref={tagRowRef} className="flex gap-2 overflow-x-auto no-scrollbar pb-1 pt-1 px-1 -mx-1">
+                    {tagMatches.map(({ prop, opt, count }, ti) => (
                       <button
                         key={prop.id + opt.id}
                         onClick={() => openTag(prop.id, opt.id)}
-                        className="shrink-0 flex items-center gap-2.5 rounded-full border border-neutral-800 bg-neutral-900 hover:border-[#00c0fa]/50 pl-1.5 pr-4 py-1.5 transition"
+                        className={`shrink-0 flex items-center gap-2.5 rounded-full border bg-neutral-900 hover:border-[#00c0fa]/50 pl-1.5 pr-4 py-1.5 transition ${
+                          ti === navIndex ? 'border-[#00c0fa] ring-2 ring-[#00c0fa]/40' : 'border-neutral-800'
+                        }`}
                       >
                         <span className="h-9 w-9 rounded-full overflow-hidden bg-neutral-800 flex items-center justify-center text-xs text-neutral-500 shrink-0">
                           {opt.image ? <img src={opt.image} alt="" className="h-full w-full object-cover" /> : opt.label.slice(0, 1)}
@@ -470,8 +524,8 @@ export default function GlobalSearch() {
 
               {board &&
                 [
-                  { title: tt('Adında geçenler'), rows: titleResults },
-                  { title: titleResults.length ? tt('Diğer eşleşmeler') : tt('Eşleşen kayıtlar'), rows: otherResults },
+                  { title: tt('Adında geçenler'), rows: titleResults, offset: tagMatches.length },
+                  { title: titleResults.length ? tt('Diğer eşleşmeler') : tt('Eşleşen kayıtlar'), rows: otherResults, offset: tagMatches.length + titleResults.length },
                 ]
                   .filter((g) => g.rows.length > 0)
                   .map((g) => (
@@ -480,8 +534,8 @@ export default function GlobalSearch() {
                         {g.title} <span className="text-xs font-normal text-neutral-500">{g.rows.length}</span>
                       </h2>
                       <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${landscape ? '15rem' : '8.5rem'}, 1fr))` }}>
-                        {g.rows.map((r) => (
-                          <HomeCard key={r.id} board={board} row={r} landscape={landscape} fill onOpenDetail={(row) => openResult(row.id)} />
+                        {g.rows.map((r, ri) => (
+                          <HomeCard key={r.id} board={board} row={r} landscape={landscape} fill highlighted={g.offset + ri === navIndex} onOpenDetail={(row) => openResult(row.id)} />
                         ))}
                       </div>
                     </section>

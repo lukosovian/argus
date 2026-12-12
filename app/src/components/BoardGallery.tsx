@@ -4,6 +4,7 @@ import OptionBadge from './OptionBadge'
 import { posterOf, ratingOf, yearOf } from './table/BoardKanban'
 import { tt } from '../lib/i18n'
 import Icon from './Icon'
+import { PRIMARY_BUTTON, primaryButtonStyle, SECONDARY_BUTTON } from '../lib/theme'
 
 // Arşivin afiş galerisi görünümü (v1.26, A10): tablodaki filtre, arama, sıralama ve gruplama aynen geçerli; afişe
 // tıklayınca detay penceresi açılır. Çok kayıtlı arşivde sayfa ağırlaşmasın diye afişler parça parça eklenir.
@@ -36,7 +37,7 @@ function NewTile({ open, onOpenChange, onCreate }: { open: boolean; onOpenChange
         onClick={() => onOpenChange(true)}
         className="aspect-[2/3] rounded-lg border border-dashed border-neutral-700 hover:border-neutral-500 text-neutral-500 hover:text-neutral-300 transition flex flex-col items-center justify-center gap-1"
       >
-        <span className="text-3xl leading-none">+</span>
+        <Icon name="plus" className="h-7 w-7" />
         <span className="text-xs">{tt('Yeni Kayıt')}</span>
       </button>
     )
@@ -68,11 +69,12 @@ function NewTile({ open, onOpenChange, onCreate }: { open: boolean; onOpenChange
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => void submit()}
           disabled={!name.trim() || busy}
-          className="flex-1 rounded-md bg-[#00c0fa] px-2 py-1 text-xs font-medium text-neutral-950 disabled:opacity-40"
+          className={`flex-1 rounded-md px-2 py-1 text-xs ${PRIMARY_BUTTON}`}
+          style={primaryButtonStyle}
         >
           {busy ? tt('Ekleniyor...') : tt('Oluştur')}
         </button>
-        <button onMouseDown={(e) => e.preventDefault()} onClick={close} className="rounded-md border border-neutral-700 px-2 py-1 text-xs text-neutral-300 hover:text-neutral-50">
+        <button onMouseDown={(e) => e.preventDefault()} onClick={close} className={`rounded-md px-2 py-1 text-xs ${SECONDARY_BUTTON}`}>
           {tt('Vazgeç')}
         </button>
       </div>
@@ -99,7 +101,7 @@ function Card({ board, row, titleProp, onOpen }: { board: Board; row: Row; title
           <div className="flex h-full w-full items-center justify-center px-3 text-center text-xs text-neutral-500">{title}</div>
         )}
         {rating !== null && (
-          <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-300 backdrop-blur-sm">
+          <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md bg-neutral-950/75 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-300 backdrop-blur-sm">
             <Icon name="star" className="h-3 w-3" /> {rating.toFixed(1)}
           </span>
         )}
@@ -118,6 +120,7 @@ export default function BoardGallery({
   onAddRow,
   addOpen,
   onAddOpenChange,
+  onClearFilters,
 }: {
   board: Board
   rows: Row[]
@@ -128,6 +131,8 @@ export default function BoardGallery({
   // Ad kutusu dışarıdan da açılabilsin (araç çubuğundaki "+ Yeni Ekle"); verilmezse kendi durumunu tutar
   addOpen?: boolean
   onAddOpenChange?: (v: boolean) => void
+  // v1.28: filtre/arama hiçbir kayıt bırakmayınca boş durumdaki "Filtreyi ve aramayı temizle" düğmesi (verilmezse düz yazı)
+  onClearFilters?: () => void
 }) {
   const titleProp = board.properties.find((p) => p.id === board.titlePropertyId)
   const [limit, setLimit] = useState(PAGE)
@@ -141,7 +146,17 @@ export default function BoardGallery({
     return (
       <div className="space-y-4">
         {tile && <div className={grid}>{tile}</div>}
-        <p className="py-16 text-center text-sm text-neutral-500">{tt('Gösterilecek kayıt yok.')}</p>
+        {onClearFilters ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <Icon name="search" className="h-8 w-8 text-neutral-600" />
+            <p className="text-sm text-neutral-400">{tt('Eşleşen kayıt yok')}</p>
+            <button onClick={onClearFilters} className={`rounded-lg px-3 py-1.5 text-sm ${SECONDARY_BUTTON}`}>
+              {tt('Filtreyi ve aramayı temizle')}
+            </button>
+          </div>
+        ) : (
+          <p className="py-16 text-center text-sm text-neutral-500">{tt('Gösterilecek kayıt yok.')}</p>
+        )}
       </div>
     )
 

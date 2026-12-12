@@ -7,6 +7,8 @@ import { useDialogFocus } from '../../hooks/useDialogFocus'
 import { prefersReducedMotion } from '../../lib/reducedMotion'
 import { tt } from '../../lib/i18n'
 import { RewardCard } from './RewardCard'
+import Icon from '../Icon'
+import ModalClose from '../ModalClose'
 import { MOBILE } from '../../lib/mobile/ui'
 import { SystemBars } from '@capacitor/core'
 import './odul.css'
@@ -330,9 +332,8 @@ export default function PackOpening({ tier, rewards, badges, backKey, posters, o
     <div ref={stage} role="dialog" aria-modal="true" aria-label={t.label()} className="op-stage" onPointerMove={onMove} onPointerLeave={() => S.current.state === 'idle' && pack.current && (pack.current.style.transform = '')} style={{ '--rc': RARITY_COLORS[best] } as CSSProperties}>
       <div ref={flashEl} className="op-flash" />
       {allDone && <div className="op-tag">{tt('EN İYİSİ: {0}', RN[best].toLocaleUpperCase('tr'))}</div>}
-      <button className="op-close" onClick={onClose} aria-label={tt('Kapat')} title={tt('Kapat')}>
-        ×
-      </button>
+      {/* v1.28 (H4): ortak kapat düğmesi */}
+      <ModalClose overImage onClick={onClose} className="absolute right-3.5 top-[calc(14px+env(safe-area-inset-top))] z-[12]" />
 
       <div ref={wrap} className="op-packw">
         <div
@@ -384,7 +385,10 @@ export default function PackOpening({ tier, rewards, badges, backKey, posters, o
           </div>
           <div className="op-tl" />
           <div className="op-rip" />
-          <div className="op-sci">✂️</div>
+          {/* v1.28: makas emojisi yerine dolgulu ok — yırtma yönünü gösteriyor */}
+          <div className="op-sci text-white">
+            <Icon name="chevronRight" className="h-5 w-5" />
+          </div>
         </div>
       </div>
 

@@ -23,6 +23,8 @@ import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 import { averageColor } from '../lib/imageColor'
 import { tt, ttx } from '../lib/i18n'
 import Icon from '../components/Icon'
+import { MOBILE } from '../lib/mobile/ui'
+import ScrollRow from '../components/ScrollRow'
 import PosterWallHero from '../components/PosterWallHero'
 import EmptyState from '../components/EmptyState'
 import { useSearchParams } from 'react-router-dom'
@@ -293,36 +295,45 @@ function Raflar() {
   )
 
   // R1: rafta ayakta duran afiş. Afişi yoksa eski sembol/logo kutusu; kendi sembolü varsa köşede küçük rozet.
+  // v1.28: kullanıcı afişe basınca yapımın detayını görmek istedi — afiş detayı açar, sembol düzenleme sağ üstteki
+  // küçük kalem düğmesinde (telefonda hep görünür, masaüstünde fareyle üstüne gelince).
   const Book = ({ it }: { it: Item }) => (
-    <button
-      onClick={() => setEditing({ kind: 'item', item: it })}
-      className="group/b relative shrink-0 w-24 sm:w-28 text-left origin-bottom transition-transform duration-300 hover:-translate-y-2.5 hover:-rotate-1"
-      title={tt('{0} — sembolünü değiştirmek için tıkla', it.title)}
-    >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-t-[4px] rounded-b-[2px] bg-neutral-900" style={{ ...BOOK_STYLE, ...(it.poster ? {} : { background: SPOT }) }}>
-        {it.poster ? (
-          <img src={it.poster} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : it.symbol || it.logo ? (
-          <span className="absolute inset-0 flex items-center justify-center p-3">
-            <img src={(it.symbol || it.logo) as string} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
+    <div className="group/b relative shrink-0 w-24 sm:w-28 origin-bottom transition-transform duration-300 hover:-translate-y-2.5 hover:-rotate-1">
+      <button
+        onClick={() => setDetail(it.row)}
+        className="block w-full text-left"
+        title={tt('{0} — detayını aç', it.title)}
+      >
+        <div className="relative aspect-[2/3] overflow-hidden rounded-t-[4px] rounded-b-[2px] bg-neutral-900" style={{ ...BOOK_STYLE, ...(it.poster ? {} : { background: SPOT }) }}>
+          {it.poster ? (
+            <img src={it.poster} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : it.symbol || it.logo ? (
+            <span className="absolute inset-0 flex items-center justify-center p-3">
+              <img src={(it.symbol || it.logo) as string} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
+            </span>
+          ) : (
+            <span className="absolute inset-0 flex items-center justify-center p-2 text-center text-xs font-bold text-neutral-300 line-clamp-4">{it.title}</span>
+          )}
+          {it.poster && it.symbol && (
+            <span className="absolute bottom-1.5 left-1.5 h-8 w-8 rounded-full bg-black/75 p-1 ring-1 ring-white/15 backdrop-blur-sm">
+              <img src={it.symbol} alt="" className="h-full w-full object-contain" />
+            </span>
+          )}
+          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-1.5 pb-1.5 pt-6 text-[11px] font-semibold leading-tight text-white opacity-0 transition group-hover/b:opacity-100 line-clamp-2">
+            {it.title}
+            {it.year && <span className="font-normal text-neutral-300"> · {it.year}</span>}
           </span>
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center p-2 text-center text-xs font-bold text-neutral-300 line-clamp-4">{it.title}</span>
-        )}
-        {it.poster && it.symbol && (
-          <span className="absolute bottom-1.5 left-1.5 h-8 w-8 rounded-full bg-black/75 p-1 ring-1 ring-white/15 backdrop-blur-sm">
-            <img src={it.symbol} alt="" className="h-full w-full object-contain" />
-          </span>
-        )}
-        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-1.5 pb-1.5 pt-6 text-[11px] font-semibold leading-tight text-white opacity-0 transition group-hover/b:opacity-100 line-clamp-2">
-          {it.title}
-          {it.year && <span className="font-normal text-neutral-300"> · {it.year}</span>}
-        </span>
-        <span className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/70 text-neutral-200 flex items-center justify-center opacity-0 group-hover/b:opacity-100 transition">
-          <Icon name="pencil" className="h-3 w-3" />
-        </span>
-      </div>
-    </button>
+        </div>
+      </button>
+      <button
+        onClick={() => setEditing({ kind: 'item', item: it })}
+        aria-label={tt('{0} — sembolünü değiştir', it.title)}
+        title={tt('Sembolünü değiştir')}
+        className={`absolute top-1.5 right-1.5 h-7 w-7 rounded-full bg-black/70 text-neutral-200 hover:bg-black/90 hover:text-white flex items-center justify-center transition focus-visible:opacity-100 ${MOBILE ? '' : 'opacity-0 group-hover/b:opacity-100'}`}
+      >
+        <Icon name="pencil" className="h-3.5 w-3.5" />
+      </button>
+    </div>
   )
 
   const shelfOptions = [
@@ -470,7 +481,8 @@ function Raflar() {
           </button>
           {/* R1: afişler ışıklı ahşap rafın üstünde ayakta; altta hafif yansıma. İzlemediklerin (İzlenecek) gri. */}
           <div className="relative min-w-0 flex-1 self-end">
-            <div className="flex items-end gap-3 overflow-x-auto overflow-y-hidden px-1 pt-4" style={{ paddingBottom: SHELF_GAP }}>
+            {/* v1.28 (H1): ortak kaydırmalı şerit (fareyle üstüne gelince oklar); alt boşluk = SHELF_GAP (46) */}
+            <ScrollRow className="items-end gap-3 overflow-y-hidden pt-4 !pb-[46px]" arrowTop="45%">
               {s.shown.map((it) => (
                 <Book key={it.row.id} it={it} />
               ))}
@@ -501,7 +513,7 @@ function Raflar() {
                   <span className="text-xs mt-1.5">{tt('Yapım ekle')}</span>
                 </div>
               </button>
-            </div>
+            </ScrollRow>
             {/* rafın üstüne vuran sıcak ışık + ahşap tahta */}
             <div aria-hidden className="pointer-events-none absolute inset-x-0 h-12" style={{ bottom: SHELF_GAP, background: `linear-gradient(0deg, ${tint ? `rgba(${tint},0.10)` : 'rgba(255,200,120,0.10)'}, transparent)` }} />
             <div
@@ -559,7 +571,7 @@ function Raflar() {
       {arranged.hidden.length > 0 && (
         <section className="rounded-2xl border border-neutral-800/70 px-4 py-3">
           <button onClick={() => setShowHidden((v) => !v)} aria-expanded={showHidden} className="flex w-full items-center gap-2 text-sm text-neutral-400 hover:text-neutral-100">
-            <span className={`transition ${showHidden ? 'rotate-90' : ''}`}>›</span>
+            <Icon name="chevronRight" className={`h-4 w-4 transition ${showHidden ? 'rotate-90' : ''}`} />
             {tt('Gizlenen raflar ({0})', arranged.hidden.length)}
           </button>
           {showHidden && (
@@ -667,10 +679,12 @@ function Raflar() {
                     {pinned ? tt('Sabitlemeyi kaldır') : tt('En üste sabitle')}
                   </button>
                   <button className={b} disabled={gi <= 0} onClick={() => void setShelfPrefs((p) => moveShelf(arranged.shown, p, key, -1))}>
-                    ↑ {tt('Yukarı taşı')}
+                    <Icon name="arrowUp" className="h-3.5 w-3.5 inline -mt-0.5 mr-1" />
+                    {tt('Yukarı taşı')}
                   </button>
                   <button className={b} disabled={gi < 0 || gi >= group.length - 1} onClick={() => void setShelfPrefs((p) => moveShelf(arranged.shown, p, key, 1))}>
-                    ↓ {tt('Aşağı taşı')}
+                    <Icon name="arrowDown" className="h-3.5 w-3.5 inline -mt-0.5 mr-1" />
+                    {tt('Aşağı taşı')}
                   </button>
                   {!isManual && (
                     <button
@@ -821,7 +835,8 @@ export default function Koleksiyon() {
   return (
     <div>
       <div className="max-w-6xl mx-auto px-4 pt-6 -mb-2">
-        <div className="inline-flex rounded-xl border border-neutral-800 bg-neutral-900 p-1 text-sm">
+        {/* v1.28 (S5): 4 sekme 360px telefonda taşıyordu — dar ekranda sekmeler eşit bölünür, ikon üstte, yazı altta */}
+        <div className="flex w-full sm:inline-flex sm:w-auto rounded-xl border border-neutral-800 bg-neutral-900 p-1 text-sm">
           {([
             ['raflar', tt('Raflar'), 'trophy'],
             ['biletler', tt('Biletlerim'), 'ticket'],
@@ -831,10 +846,11 @@ export default function Koleksiyon() {
             <button
               key={k}
               onClick={() => pick(k)}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-1.5 transition ${tab === k ? 'bg-neutral-800 text-neutral-50' : 'text-neutral-400 hover:text-neutral-100'}`}
+              aria-pressed={tab === k}
+              className={`flex min-w-0 flex-1 sm:flex-none flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-lg px-1.5 sm:px-4 py-1.5 text-[11px] sm:text-sm transition ${tab === k ? 'bg-neutral-800 text-neutral-50' : 'text-neutral-400 hover:text-neutral-100'}`}
             >
-              <Icon name={icon} className="h-4 w-4" />
-              {label}
+              <Icon name={icon} className="h-4 w-4 shrink-0" />
+              <span className="max-w-full truncate">{label}</span>
             </button>
           ))}
         </div>

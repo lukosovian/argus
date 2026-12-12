@@ -152,12 +152,25 @@ export default function ProfileMenuV2({
         </div>
         {stats && (
           <div className="relative grid grid-cols-3 gap-1.5 mt-3">
-            {[
-              [stats.monthFilms, tt('film bu ay')],
-              [stats.monthEpisodes, tt('bölüm bu ay')],
-              [stats.streak ? `🔥 ${stats.streak}` : '0', tt('gün üst üste')],
-            ].map(([v, l]) => (
-              <span key={String(l)} className="rounded-lg border border-white/5 bg-white/[0.05] px-2 py-1.5">
+            {/* v1.28 (H2): seri sayısındaki 🔥 emojisi yerine dolgulu alev ikonu; kutular açık temada da görünsün diye neutral */}
+            {(
+              [
+                [stats.monthFilms, tt('film bu ay')],
+                [stats.monthEpisodes, tt('bölüm bu ay')],
+                [
+                  stats.streak ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="flame" className="h-4 w-4 text-orange-400" />
+                      {stats.streak}
+                    </span>
+                  ) : (
+                    '0'
+                  ),
+                  tt('gün üst üste'),
+                ],
+              ] as [React.ReactNode, string][]
+            ).map(([v, l]) => (
+              <span key={l} className="rounded-lg border border-neutral-800 bg-neutral-800/40 px-2 py-1.5">
                 <b className="block text-base text-neutral-50">{v}</b>
                 <span className="block text-[10.5px] text-neutral-500">{l}</span>
               </span>

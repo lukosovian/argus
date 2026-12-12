@@ -8,7 +8,7 @@ import { formatRuntime, showcaseMeta } from '../lib/rowMeta'
 import { notifyDataChanged } from '../lib/dataEvents'
 import { useToast } from '../hooks/useToast'
 import CollectionSection from './CollectionSection'
-import { WatchDateInput } from './DiscoverModal'
+import { WatchDateInput, dismissWithUndo } from './DiscoverModal'
 import AklimdaButton from './AklimdaButton'
 import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 import { tt } from '../lib/i18n'
@@ -76,7 +76,7 @@ function DetailedWatchedForm({
                     title={tt('Bu puanı kaldır')}
                     className="text-neutral-500 hover:text-rose-400 leading-none"
                   >
-                    ×
+                    <Icon name="close" className="h-3 w-3" />
                   </button>
                 )}
               </span>
@@ -161,7 +161,7 @@ function EndTimeWhy({ board, row, tmdbRuntime, isSeries, allRows }: { board: Boa
       {end && (
         <p className="inline-flex items-center gap-2 rounded-xl border border-violet-400/40 bg-violet-500/15 px-3.5 py-2 text-sm text-violet-100">
           <Icon name="moon" className="h-4 w-4 shrink-0" />
-          {series ? tt('2 bölüm izlersen bitiş:') : tt('Şimdi başlarsan bitiş:')} <b className="text-white">{end}</b>
+          {series ? tt('2 bölüm izlersen bitiş:') : tt('Şimdi başlarsan bitiş:')} <b className="text-neutral-50">{end}</b>
         </p>
       )}
       {why.length > 0 && <p className="text-sm text-[#7fdcff]">{tt('Neden bu?')} · {why.join(' · ')}</p>}
@@ -342,14 +342,10 @@ export default function PickResult({
     }
   }
 
-  async function dismiss() {
+  // v1.28 (P3): "Bir daha gösterme" artık "Geri al"ınabiliyor (gizleme, Geri al süresi dolunca kaydediliyor)
+  function dismiss() {
     if (!tmdb) return
-    try {
-      await api.dismissTmdb({ tmdbId: tmdb.tmdbId, mediaType: tmdb.mediaType })
-      notify(tt('"{0}" bir daha önerilmeyecek.', tmdb.title))
-    } catch {
-      // kaydedilemese de devam
-    }
+    dismissWithUndo(tmdb, notify)
     onAgain()
   }
 
@@ -364,7 +360,7 @@ export default function PickResult({
 
   const inArchive = Boolean(tmdb?.inArchive || item?.inArchive)
   const secondary =
-    'text-sm rounded-full border border-neutral-700 hover:border-neutral-400 text-neutral-200 hover:text-white bg-neutral-900/60 backdrop-blur-sm px-4 py-2 transition disabled:opacity-50'
+    'text-sm rounded-full border border-neutral-700 hover:border-neutral-400 text-neutral-200 hover:text-neutral-50 bg-neutral-900/60 backdrop-blur-sm px-4 py-2 transition disabled:opacity-50'
 
   // Arşivden gelen kayıt için duruma göre soru ve düğmeler.
   let question = ''
@@ -372,12 +368,13 @@ export default function PickResult({
   if (r && !done) {
     if (statusId && isWatchedStatus(board, statusId)) {
       question = tt('Bunu daha önce izlemişsin. Yine mi izliyorsun?')
-      if (tarihProp) actions.push({ label: tt('↻ Bugün yine izledim'), primary: true, onClick: () => patchRow(addToday, tt('Bugünün tarihi izleme tarihlerine eklendi.')) })
+      if (tarihProp) actions.push({ label: tt('Bugün yine izledim'), icon: 'repeat', primary: true, onClick: () => patchRow(addToday, tt('Bugünün tarihi izleme tarihlerine eklendi.')) })
     } else if (statusId && statusId === izleniyorId) {
       question = tt('Bunu izliyordun — kaldığın yerden devam mı?')
       if (izlendiId && durumProp)
         actions.push({
-          label: tt('✓ Bitirdim'),
+          label: tt('Bitirdim'),
+          icon: 'check',
           primary: true,
           onClick: () => setRowForm(true),
         })
@@ -392,7 +389,8 @@ export default function PickResult({
         })
       if (izlendiId && durumProp)
         actions.push({
-          label: tt('✓ Zaten izledim'),
+          label: tt('Zaten izledim'),
+          icon: 'check',
           onClick: () => setRowForm(true),
         })
     }
@@ -467,7 +465,7 @@ export default function PickResult({
             {/* Eylemler */}
             <div className="pt-2 space-y-3">
               {done ? (
-                <p className="text-sm text-emerald-400">✓ {done}</p>
+                <p className="inline-flex items-center gap-1.5 text-sm text-emerald-400"><Icon name="check" className="h-4 w-4" />{done}</p>
               ) : r && rowForm ? (
                 <DetailedWatchedForm board={board} busy={busy} onCancel={() => setRowForm(false)} onSave={markWatched} />
               ) : r ? (
@@ -499,7 +497,7 @@ export default function PickResult({
                   </div>
                 </>
               ) : inArchive ? (
-                <p className="text-sm text-emerald-400">{tt('✓ Zaten arşivinde')}</p>
+                <p className="inline-flex items-center gap-1.5 text-sm text-emerald-400"><Icon name="check" className="h-4 w-4" />{tt('Zaten arşivinde')}</p>
               ) : watchedForm ? (
                 <DetailedWatchedForm board={board} busy={busy} onCancel={() => setWatchedForm(false)} onSave={(date, scores) => addFromTmdb('izlendi', date, scores)} />
               ) : (
@@ -509,8 +507,9 @@ export default function PickResult({
                     <button onClick={() => addFromTmdb('izlenecek')} disabled={busy} style={primaryButtonStyle} className={`text-sm px-4 py-2 rounded-full ${PRIMARY_BUTTON}`}>
                       {busy ? tt('Ekleniyor...') : tt('+ İzleneceklere ekle')}
                     </button>
-                    <button onClick={() => setWatchedForm(true)} disabled={busy} className={secondary}>
-                      {tt('✓ İzledim')}
+                    <button onClick={() => setWatchedForm(true)} disabled={busy} className={`${secondary} inline-flex items-center gap-1.5`}>
+                      <Icon name="check" className="h-3.5 w-3.5" />
+                      {tt('İzledim')}
                     </button>
                     <button onClick={dismiss} disabled={busy} className={`${secondary} hover:border-rose-500 hover:text-rose-300`}>
                       {tt('Bir daha gösterme')}

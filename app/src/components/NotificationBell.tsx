@@ -11,6 +11,7 @@ import { MOBILE } from '../lib/mobile/ui'
 import EmptyState from './EmptyState'
 import Icon, { type IconName } from './Icon'
 import { resolveRole } from '../lib/roles'
+import { CHIP_ON, CHIP_OFF } from '../lib/theme'
 
 // Üst menüdeki zil — kullanıcı "bildirimler için bir yer olsun" dedi. Dizi kendiliğinden İzlendi olunca,
 // bitmiş bir diziye yeni bölüm gelince ya da yeni sezon tarihi açıklanınca burada birikir. Okunmamış
@@ -107,6 +108,8 @@ export default function NotificationBell() {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
   const knownIds = useRef<Set<string> | null>(null)
+  // Afişi en son ne zaman çekilen arşivler (bkz. aşağıdaki afiş yükleme)
+  const posterFetchedAt = useRef<Map<string, number>>(new Map())
   // Profil değişince eski profilin bildirimleri bir an bile görünmesin; yolda kalmış eski cevap da yazılmasın (v1.26, H10)
   const profileRef = useRef(activeProfileId)
   const [shownFor, setShownFor] = useState(activeProfileId)
@@ -117,6 +120,7 @@ export default function NotificationBell() {
     setGroupOpen(false)
     setExpanded(new Set())
     setPosters(new Map())
+    posterFetchedAt.current = new Map()
   }
 
   const load = useCallback(() => {
@@ -173,32 +177,61 @@ export default function NotificationBell() {
     }
   }, [load])
 
-  // Zil açılınca bildirimlerdeki arşivlerin afişleri çekilir (boardId:rowId → afiş)
-  const boardKey = [...new Set(items.map((n) => n.boardId).filter(Boolean))].sort().join(',')
+  // Zil açılınca bildirimlerdeki arşivlerin afişleri çekilir (boardId:rowId → afiş).
+  // v1.28 (N8): liste afişleri beklemeden hemen açılıyor; afişler arkadan, her arşiv geldikçe doluyor (arşivler
+  // sırayla değil aynı anda çekiliyor). Çekilen afişler açıp kapamalar arasında saklanıyor — bir arşiv sadece
+  // afişi bilinmeyen bir bildirim varsa ve son çekilişinin üstünden 2 dakika geçtiyse yeniden çekiliyor.
+  const needKey = items
+    .filter((n) => n.boardId && n.rowId && !posters.has(`${n.boardId}:${n.rowId}`))
+    .map((n) => n.boardId as string)
+  const needBoards = [...new Set(needKey)]
+    .filter((id) => Date.now() - (posterFetchedAt.current.get(id) ?? 0) > 120_000)
+    .sort()
+    .join(',')
   useEffect(() => {
-    if (!open || !boardKey) return
-    let alive = true
-    const ids = boardKey.split(',')
+    if (!open || !needBoards) return
+    // Bir arşivin afişleri gelince needBoards değişip bu effect yeniden çalışıyor — diğer arşivlerin yoldaki
+    // cevapları atılmasın diye "alive" yerine sadece profil değişmediyse yazılıyor.
+    const pid = activeProfileId
+    const ids = needBoards.split(',')
+    for (const id of ids) posterFetchedAt.current.set(id, Date.now())
     api
       .getBoards()
-      .then(async (boards) => {
-        const m = new Map<string, string>()
-        for (const b of boards.filter((x) => ids.includes(x.id))) {
-          const p = resolveRole(b, 'poster') ?? b.properties.find((x) => x.id === b.coverPropertyId && x.type === 'image')
-          if (!p) continue
-          const rows = await api.getRows(b.id).catch(() => [])
-          for (const row of rows) {
-            const v = row.values[p.id]
-            if (typeof v === 'string' && v) m.set(`${b.id}:${row.id}`, v)
-          }
-        }
-        if (alive) setPosters(m)
-      })
+      .then((boards) =>
+        Promise.all(
+          boards
+            .filter((x) => ids.includes(x.id))
+            .map(async (b) => {
+              const p = resolveRole(b, 'poster') ?? b.properties.find((x) => x.id === b.coverPropertyId && x.type === 'image')
+              if (!p) return
+              const rows = await api.getRows(b.id).catch(() => [])
+              if (profileRef.current !== pid) return
+              setPosters((cur) => {
+                const m = new Map(cur)
+                for (const row of rows) {
+                  const v = row.values[p.id]
+                  if (typeof v === 'string' && v) m.set(`${b.id}:${row.id}`, v)
+                }
+                return m
+              })
+            }),
+        ),
+      )
       .catch(() => {})
-    return () => {
-      alive = false
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, needBoards])
+
+  // v1.28 (N8): açılır kutunun yeri pencere boyutu değişince yeniden hesaplanıyor — eskiden açıldığı andaki
+  // konumda kalıp pencere daralınca/genişleyince zilden kopuyordu.
+  useEffect(() => {
+    if (!open || MOBILE) return
+    const place = () => {
+      const r = btnRef.current?.getBoundingClientRect()
+      if (r) setPos({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right - 8) })
     }
-  }, [open, boardKey])
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
 
   const unread = items.filter((n) => !n.read).length
 
@@ -311,7 +344,7 @@ export default function NotificationBell() {
           MOBILE ? '' : 'opacity-0 group-hover/not:opacity-100'
         }`}
       >
-        ×
+        <Icon name="close" className="h-3.5 w-3.5" />
       </button>
     )
   }
@@ -377,8 +410,8 @@ export default function NotificationBell() {
             >
               <div className={`flex items-center justify-between gap-2 border-b border-neutral-800 ${MOBILE ? 'px-3 h-16' : 'px-4 py-3'}`}>
                 {MOBILE && (
-                  <button onClick={() => setOpen(false)} aria-label={tt('Kapat')} className="h-10 w-10 -ml-1 flex items-center justify-center rounded-full text-neutral-200 text-2xl active:bg-neutral-800">
-                    ‹
+                  <button onClick={() => setOpen(false)} aria-label={tt('Kapat')} className="h-10 w-10 -ml-1 flex items-center justify-center rounded-full text-neutral-200 active:bg-neutral-800">
+                    <Icon name="chevronLeft" className="h-6 w-6" />
                   </button>
                 )}
                 <p className={`${MOBILE ? 'flex-1 text-xl font-bold text-neutral-50' : 'text-sm font-semibold text-neutral-100'}`}>
@@ -415,9 +448,8 @@ export default function NotificationBell() {
                           setTab(t.id)
                           setGroupOpen(false)
                         }}
-                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border transition ${MOBILE ? 'px-3.5 py-1.5 text-[13px]' : 'px-3 py-1 text-xs'} ${
-                          on ? 'border-[#00c0fa]/60 bg-[#00c0fa]/15 text-neutral-50' : 'border-neutral-700 text-neutral-400 hover:text-neutral-100 hover:border-neutral-500'
-                        }`}
+                        // v1.28 (H5): seçili/seçili olmayan hap uygulamanın ortak renklerinde
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full transition ${MOBILE ? 'px-3.5 py-1.5 text-[13px]' : 'px-3 py-1 text-xs'} ${on ? CHIP_ON : CHIP_OFF}`}
                       >
                         {t.label()}
                         {t.unread > 0 && <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-4 text-center">{t.unread > 9 ? '9+' : t.unread}</span>}
@@ -460,7 +492,7 @@ export default function NotificationBell() {
                               <span className="block text-xs text-neutral-400 mt-0.5 leading-snug truncate">{g.slice(0, 3).map((n) => n.title).join(', ')}{g.length > 3 ? '…' : ''}</span>
                               <span className="block text-[11px] text-neutral-600 mt-1">{ago(g[0].t)}</span>
                             </span>
-                            <span className={`shrink-0 self-center text-neutral-500 transition-transform ${groupOpen ? 'rotate-90' : ''}`}>›</span>
+                            <span className={`shrink-0 self-center text-neutral-500 transition-transform ${groupOpen ? 'rotate-90' : ''}`}><Icon name="chevronRight" className="h-4 w-4" /></span>
                           </button>
                           {deleteBtn(g)}
                           </div>

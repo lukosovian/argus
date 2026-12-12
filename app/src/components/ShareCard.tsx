@@ -6,6 +6,9 @@ import { useDialogFocus } from '../hooks/useDialogFocus'
 import { useToast } from '../hooks/useToast'
 import { averageColor, darkTone, type RGB } from '../lib/imageColor'
 import { tt } from '../lib/i18n'
+import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
+import { MOBILE } from '../lib/mobile/ui'
+import { saveOrShareImage } from '../lib/mobile/shareImage'
 
 // Detay penceresi › Paylaş (v1.23.4; v1.23.9'da baştan yazıldı — kullanıcı "paylaş kısmını daha güzel yapalım, farklı
 // seçenekler de eklenir" dedi). Tek bir yapım için paylaşılabilir PNG:
@@ -664,15 +667,14 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
   function blob(): Promise<Blob | null> {
     return new Promise((res) => (cv.current ? cv.current.toBlob(res, 'image/png') : res(null)))
   }
+  // v1.28 (A12): telefonda indirme çalışmıyordu ama "kaydedildi" deniyordu — telefonda paylaş menüsü açılır, "kaydedildi"
+  // sadece PC'de gerçekten indirilince söylenir
   async function download() {
     const b = await blob()
     if (!b) return notify(tt('Kart hazırlanamadı.'), 'danger')
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(b)
-    a.download = fileName
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
-    notify(tt('Kart İndirilenler klasörüne kaydedildi.'), 'success')
+    const r = await saveOrShareImage(b, fileName, data.title)
+    if (r === 'saved') notify(tt('Kart İndirilenler klasörüne kaydedildi.'), 'success')
+    else if (r === 'failed') notify(tt('Kart paylaşılamadı.'), 'danger')
   }
   async function copy() {
     try {
@@ -694,7 +696,8 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
       /* vazgeçildi */
     }
   }
-  const canShare = typeof navigator.canShare === 'function' && (() => {
+  // Telefonda ana düğme zaten paylaş menüsünü açıyor, ayrı "Gönder…" gerekmez
+  const canShare = !MOBILE && typeof navigator.canShare === 'function' && (() => {
     try {
       return navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })
     } catch {
@@ -716,9 +719,10 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
   ]
 
   return createPortal(
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={tt('Paylaş')} className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-md flex items-center justify-center p-6" onClick={onClose}>
-      <div className="flex max-h-full w-full max-w-[1400px] items-center justify-center gap-8" onClick={(e) => e.stopPropagation()}>
-        <div className="flex min-w-0 flex-1 items-center justify-center" style={{ height: 'calc(100vh - 48px)' }}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={tt('Paylaş')} className={MOBILE ? 'fixed inset-0 z-[80] bg-black/85 backdrop-blur-md overflow-y-auto p-3' : 'fixed inset-0 z-[80] bg-black/85 backdrop-blur-md flex items-center justify-center p-6'} onClick={onClose}>
+      {/* v1.28 (M1): telefonda önizleme üstte, ayarlar altta (alt alta, sayfa kayar); PC'de yan yana */}
+      <div className={MOBILE ? 'flex w-full flex-col gap-3' : 'flex max-h-full w-full max-w-[1400px] items-center justify-center gap-8'} onClick={(e) => e.stopPropagation()}>
+        <div className="flex min-w-0 flex-1 items-center justify-center" style={{ height: MOBILE ? '58vh' : 'calc(100vh - 48px)' }}>
           <canvas
             ref={cv}
             width={W}
@@ -727,7 +731,7 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
             style={{ maxHeight: '100%', maxWidth: '100%', aspectRatio: `${W} / ${H}`, opacity: im ? 1 : 0 }}
           />
         </div>
-        <div className="w-80 shrink-0 max-h-[calc(100vh-48px)] overflow-y-auto rounded-2xl border border-neutral-800 bg-neutral-950/90 p-5 space-y-5">
+        <div className={MOBILE ? 'w-full rounded-2xl border border-neutral-800 bg-neutral-950/90 p-4 space-y-5' : 'w-80 shrink-0 max-h-[calc(100vh-48px)] overflow-y-auto rounded-2xl border border-neutral-800 bg-neutral-950/90 p-5 space-y-5'}>
           <div>
             <h3 className="text-lg font-semibold text-neutral-50">{tt('Paylaş')}</h3>
             <p className="mt-0.5 text-xs text-neutral-500 truncate">{data.title}</p>
@@ -801,10 +805,11 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
           )}
 
           <div className="space-y-2 pt-1">
-            <button onClick={() => void download()} className="w-full rounded-lg bg-[#00c0fa] px-4 py-2.5 text-sm font-semibold text-black hover:bg-[#33cdfb] transition">
-              {tt('PNG olarak indir')}
+            <button onClick={() => void download()} style={primaryButtonStyle} className={`w-full rounded-lg px-4 py-2.5 text-sm ${PRIMARY_BUTTON}`}>
+              {MOBILE ? tt('Paylaş / kaydet') : tt('PNG olarak indir')}
             </button>
-            <div className="flex gap-2">
+            {/* telefonda resim panoya kopyalanamıyor (WebView) — paylaş menüsünde zaten "Kopyala" var */}
+            {!MOBILE && <div className="flex gap-2">
               <button onClick={() => void copy()} className="flex-1 rounded-lg border border-neutral-700 px-3 py-2 text-sm text-neutral-200 hover:border-neutral-500 transition">
                 {tt('Panoya kopyala')}
               </button>
@@ -813,7 +818,7 @@ export default function ShareCard({ data, onClose }: { data: ShareData; onClose:
                   {tt('Gönder…')}
                 </button>
               )}
-            </div>
+            </div>}
             <button onClick={onClose} className="w-full rounded-lg px-4 py-2 text-sm text-neutral-500 hover:text-neutral-300 transition">
               {tt('Kapat')}
             </button>

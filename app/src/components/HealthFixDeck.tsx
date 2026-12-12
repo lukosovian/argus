@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Icon from './Icon'
 import type { Row } from '../types'
 import { tt } from '../lib/i18n'
+import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
+import { MOBILE } from '../lib/mobile/ui'
 
 // Sağlık Kontrolü › "Tek tek düzelt" (A21): uzun liste yerine her seferinde tek soru. Sorunlar açılışta sıraya
 // dizilir (anlık görüntü); düzelen kart listeden düşer, sıradaki gelir. Telefonda kart sola kaydırılınca atlanır,
@@ -111,8 +113,9 @@ export default function HealthFixDeck({ issues, poster, onOpenRow, onExit }: { i
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <button onClick={onExit} className="text-sm text-neutral-400 hover:text-neutral-50">
-          ← {tt('Listeye dön')}
+        <button onClick={onExit} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-50">
+          <Icon name="chevronLeft" className="h-4 w-4" />
+          {tt('Listeye dön')}
         </button>
         <span className="ml-auto text-xs tabular-nums text-neutral-400">{tt('{0} düzeldi · {1} kaldı', fixed, left)}</span>
       </div>
@@ -166,7 +169,10 @@ export default function HealthFixDeck({ issues, poster, onOpenRow, onExit }: { i
               {poster(cur.row) ? (
                 <img src={poster(cur.row)!} alt="" className="h-28 w-[75px] shrink-0 rounded-lg object-cover" draggable={false} />
               ) : (
-                <div className="flex h-28 w-[75px] shrink-0 items-center justify-center rounded-lg bg-neutral-800 text-2xl text-neutral-600">?</div>
+                // v1.28: afişsiz kayıtta "?" yerine film ikonu
+                <div className="flex h-28 w-[75px] shrink-0 items-center justify-center rounded-lg bg-neutral-800 text-neutral-600">
+                  <Icon name="film" className="h-8 w-8" />
+                </div>
               )}
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">{cur.group}</p>
@@ -199,20 +205,23 @@ export default function HealthFixDeck({ issues, poster, onOpenRow, onExit }: { i
                     disabled={busy}
                     title={a.title}
                     onClick={() => void run(a)}
+                    style={a.kind === 'primary' ? primaryButtonStyle : undefined}
                     className={`rounded-lg px-3.5 py-1.5 text-sm transition disabled:opacity-40 ${
-                      a.kind === 'primary' ? 'bg-[#00c0fa] font-semibold text-black hover:bg-[#33ccfb]' : a.kind === 'dashed' ? 'border border-dashed border-neutral-600 text-neutral-300 hover:border-neutral-400' : 'border border-neutral-700 text-neutral-200 hover:border-neutral-500'
+                      a.kind === 'primary' ? PRIMARY_BUTTON : a.kind === 'dashed' ? 'border border-dashed border-neutral-600 text-neutral-300 hover:border-neutral-400' : 'border border-neutral-700 text-neutral-200 hover:border-neutral-500'
                     }`}
                   >
                     {a.label}
                   </button>
                 ),
               )}
-              <button disabled={busy} onClick={() => animate(1)} className="ml-auto rounded-lg px-3 py-1.5 text-sm text-neutral-400 hover:text-neutral-50">
-                {tt('Atla')} →
+              <button disabled={busy} onClick={() => animate(1)} className="ml-auto inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-neutral-400 hover:text-neutral-50">
+                {tt('Atla')}
+                <Icon name="chevronRight" className="h-4 w-4" />
               </button>
             </div>
           </div>
-          <p className="mt-2 text-center text-[11px] text-neutral-600">{tt('Kartı sola kaydır: atla · sağa kaydır: önceki')}</p>
+          {/* v1.28: kaydırma ipucu sadece telefonda; bilgisayarda klavye okları */}
+          <p className="mt-2 text-center text-[11px] text-neutral-600">{MOBILE ? tt('Kartı sola kaydır: atla · sağa kaydır: önceki') : tt('Klavyede → atla · ← önceki')}</p>
         </div>
       )}
     </div>

@@ -7,6 +7,9 @@ import { tt, ttx, fmtDate, locale } from '../../lib/i18n'
 import { LineSkeleton } from '../Skeleton'
 import RecoveryCard from './RecoveryCard'
 import StorageCare, { fmtBytes } from './StorageCare'
+import Icon from '../Icon'
+import Select from '../Select'
+import LoadError from '../LoadError'
 
 // Yedekleme (bkz. server/backup.js): seçilen klasöre veri + görseller. OneDrive / Google Drive klasörü
 // seçilirse yedek kendiliğinden buluta da gider. İş arka planda sürer, burada ilerlemesi görünür.
@@ -15,14 +18,9 @@ function fmtSnap(name: string): string {
   if (!m) return name
   return `${fmtDate(Number(m[1]), Number(m[2]) - 1, Number(m[3]))}, ${m[4]}:${m[5]}`
 }
-// Kilit simgesi ("Silinmesin" düğmesi)
+// Kilit simgesi ("Silinmesin" düğmesi) — v1.28 (H2): çizgi yerine uygulamanın dolgulu kilit ikonları
 function LockIcon({ open }: { open?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d={open ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4'} />
-    </svg>
-  )
+  return <Icon name={open ? 'unlock' : 'lock'} className="h-3.5 w-3.5" />
 }
 function fmtTime(ms: number): string {
   return new Date(ms).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
@@ -36,7 +34,19 @@ export default function BackupPanel() {
   // Yedekten dönüşten sonra ARGUS yeniden başlarken: eski sunucunun kimliği (yenisi gelince sayfa yenilenir)
   const [restarting, setRestarting] = useState<string | null>(null)
 
-  const load = useCallback(() => api.getBackup().then(setInfo).catch(() => {}), [])
+  // v1.28 (H7): yedek bilgisi gelmeyince sonsuza kadar iskelet dönüyordu — artık "Yüklenemedi · Tekrar dene"
+  const [failed, setFailed] = useState(false)
+  const load = useCallback(
+    () =>
+      api
+        .getBackup()
+        .then((i) => {
+          setInfo(i)
+          setFailed(false)
+        })
+        .catch(() => setFailed(true)),
+    [],
+  )
   useEffect(() => {
     if (restarting === null) return
     const started = Date.now()
@@ -127,9 +137,28 @@ export default function BackupPanel() {
   }
 
   async function restore(name: string) {
+    // v1.28 (P1): ortada açılan, kendiliğinden kapanmayan onay penceresi — kayıt farkı biliniyorsa yazıyor
+    const d = info?.details?.[name]
+    const cur = info?.current ?? null
+    const diff = d && d.records != null && cur ? d.records - cur.records : null
+    const details: string[] = [tt('Yedek: {0}', fmtSnap(name))]
+    if (d && d.records != null) details.push(tt('{0} profil · {1} kayıt', d.profiles ?? 0, d.records.toLocaleString(locale())))
+    if (diff !== null)
+      details.push(
+        diff === 0
+          ? tt('Şu ankiyle aynı sayıda kayıt')
+          : diff < 0
+            ? tt('Şu ankinden {0} kayıt AZ — geri yüklersen bunlar arşivden çıkar', (-diff).toLocaleString(locale()))
+            : tt('Şu ankinden {0} kayıt fazla', diff.toLocaleString(locale())),
+      )
+    details.push(tt('Şu anki verin silinmez, ARGUS klasöründe "data_geri_yukleme_oncesi" adıyla kenara alınır.'))
     const ok = await confirm({
-      message: tt('{0} tarihli yedek geri yüklensin mi? Arşivlerin, ayarların ve geçmişin o ana döner. Şu anki verin silinmez, ARGUS klasöründe "data_geri_yukleme_oncesi" adıyla kenara alınır.', fmtSnap(name)),
+      modal: true,
+      title: tt('Yedekten geri yüklensin mi?'),
+      message: tt('Arşivlerin, ayarların ve geçmişin bu yedeğin alındığı ana döner.'),
+      details,
       confirmLabel: tt('Geri yükle'),
+      tone: diff !== null && diff < 0 ? 'danger' : 'info',
     })
     if (!ok) return
     try {
@@ -140,7 +169,7 @@ export default function BackupPanel() {
     }
   }
 
-  if (!info) return <LineSkeleton lines={4} />
+  if (!info) return failed ? <LoadError onRetry={() => void load()} message={tt('Yedek bilgileri yüklenemedi.')} /> : <LineSkeleton lines={4} />
   const s = info.settings
   const job = info.job
   const pct = job && job.total ? Math.round((job.done / job.total) * 100) : 0
@@ -280,17 +309,14 @@ export default function BackupPanel() {
           {retention === 'count' && (
           <div className="flex items-center gap-2 text-xs text-neutral-400">
             {tt('Kaç yedek saklansın')}
-            <select
-              value={s.keep}
-              onChange={(e) => save({ keep: Number(e.target.value) })}
-              className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-neutral-100 outline-none"
-            >
-              {[3, 5, 10, 20, 30].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+            {/* v1.28 (P7): tarayıcının açılır listesi yerine uygulamanın kendi Select'i */}
+            <Select
+              value={String(s.keep)}
+              onChange={(v) => save({ keep: Number(v) })}
+              className="w-20"
+              aria-label={tt('Kaç yedek saklansın')}
+              options={[3, 5, 10, 20, 30].map((n) => ({ value: String(n), label: String(n) }))}
+            />
             <span className="text-neutral-600">{tt('(eskiler silinir; görseller tek kopya tutulur)')}</span>
           </div>
           )}
@@ -346,7 +372,8 @@ export default function BackupPanel() {
                       }`}
                     >
                       <LockIcon open={!d?.locked} />
-                      {tt('Silinmesin')}
+                      {/* v1.28: kilitliyken de kilitsizken de aynı yazıyordu — artık durumu söylüyor */}
+                      {d?.locked ? tt('Kilitli') : tt('Silinmesin')}
                     </button>
                     <button
                       disabled={running}

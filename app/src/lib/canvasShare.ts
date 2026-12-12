@@ -1,6 +1,8 @@
 import { fontReady } from './fontReady'
 import { whiteLogo } from './whiteLogo'
 import { tt } from './i18n'
+import { MOBILE } from './mobile/ui'
+import { saveOrShareImage } from './mobile/shareImage'
 
 // Takvim'in "Ayı paylaş" kartı ve Evrenler'in "Görsel olarak indir" listesi için ortak tuval yardımcıları (v1.25).
 // Görseller crossOrigin=anonymous ile yüklenir (TMDB görselleri buna izin veriyor, /medya aynı adres); yine de bir
@@ -84,6 +86,8 @@ export async function downloadCanvas(canvas: HTMLCanvasElement, fileName: string
     return false
   }
   if (!blob) return false
+  // v1.28: telefonda <a download> hiçbir şey indirmiyordu — Android paylaş menüsü açılıyor (bkz. lib/mobile/shareImage)
+  if (MOBILE) return (await saveOrShareImage(blob, fileName)) !== 'failed'
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

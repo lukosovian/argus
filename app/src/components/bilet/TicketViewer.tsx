@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { TicketBack, TicketFront, TICKET_RATIO, useTicketTint, type BiletItem } from './Ticket'
 import { longDay } from '../../lib/bilet'
 import Icon from '../Icon'
+import ModalClose from '../ModalClose'
 import { useEscape } from '../../hooks/useEscape'
 import { useDialogFocus } from '../../hooks/useDialogFocus'
 import { tt } from '../../lib/i18n'
@@ -135,6 +136,12 @@ export default function TicketViewer({
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      // v1.28: "Sil" onayı açıkken Enter bileti çeviriyor, ← → bilet değiştiriyordu. Onay penceresi (useToast'ın
+      // alertdialog'u) açıksa, olay başkası tarafından işlendiyse ya da odak bir düğme/alan/bildirimdeyse karışmayız.
+      if (e.defaultPrevented || document.querySelector('[role="alertdialog"]')) return
+      const t = e.target instanceof Element ? e.target : null
+      if (t?.closest('[data-toast], input, textarea, select, [contenteditable="true"]')) return
+      if (t?.closest('button, a') && (e.key === ' ' || e.key === 'Enter')) return
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault()
         setFlipped((f) => !f)
@@ -167,6 +174,8 @@ export default function TicketViewer({
   return createPortal(
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={tt('Biletlerim')} className="fixed inset-0 z-[85] flex flex-col items-center justify-center bg-black/85 backdrop-blur-md" onClick={close} style={{ animation: 'argus-fade-in .3s ease-out' }}>
       <style>{CSS}</style>
+      {/* v1.28 (H4): görünür kapat düğmesi — eskiden sadece dışarı tıklama / Esc vardı */}
+      <ModalClose overImage onClick={close} className="absolute top-4 right-4 z-10" />
       {/* biletin renginde hafif bir ışık */}
       <div className="pointer-events-none absolute inset-0 transition-[background] duration-700" style={{ background: `radial-gradient(ellipse 60% 45% at 50% 48%, ${tint.accent}38, transparent 70%)` }} />
       <p className="relative mb-6 text-center text-[11px] font-semibold uppercase tracking-[0.3em] text-neutral-400" onClick={(e) => e.stopPropagation()}>
@@ -193,8 +202,8 @@ export default function TicketViewer({
 
       <div className="relative mt-8 flex flex-wrap items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
         {items.length > 1 && (
-          <button onClick={() => go(-1)} className={btn} title="←">
-            ‹
+          <button onClick={() => go(-1)} className={btn} title={tt('Önceki bilet (←)')} aria-label={tt('Önceki bilet')}>
+            <Icon name="chevronLeft" className="h-4 w-4" />
           </button>
         )}
         <button onClick={() => setFlipped((f) => !f)} className={btn}>
@@ -221,11 +230,12 @@ export default function TicketViewer({
           {tt('Düzenle')}
         </button>
         <button onClick={() => onDelete(b)} className={`${btn} hover:border-red-400/50 hover:text-red-200`}>
+          <Icon name="trash" className="h-3.5 w-3.5" />
           {tt('Sil')}
         </button>
         {items.length > 1 && (
-          <button onClick={() => go(1)} className={btn} title="→">
-            ›
+          <button onClick={() => go(1)} className={btn} title={tt('Sonraki bilet (→)')} aria-label={tt('Sonraki bilet')}>
+            <Icon name="chevronRight" className="h-4 w-4" />
           </button>
         )}
       </div>

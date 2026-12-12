@@ -4,9 +4,8 @@ import { useProfiles } from '../../hooks/useProfiles'
 import { fold, preferWatched, readDaily, seeded, sfx, today, useGameData, writeDaily, type GameItem } from '../../lib/games'
 import { tt, ttx } from '../../lib/i18n'
 import PageSkeleton from '../../components/Skeleton'
-import EmptyState from '../../components/EmptyState'
-import Icon from '../../components/Icon'
-import { FinishInfo, GameShell, useFinish, type Finish } from '../../components/oyun/GameShell'
+import Icon, { type IconName } from '../../components/Icon'
+import { FinishInfo, GameEmpty, GameShell, useFinish, type Finish } from '../../components/oyun/GameShell'
 
 // G6 Günün yapımı (v1.24): her gün arşivinden gizli bir yapım. Bir tahmin yazarsın; her sütun ipucu verir: yıl (daha
 // yeni / eski, 3 yıl yakınsa sarı), tür ve ülke (aynı / ortak / yok), film mi dizi mi, yönetmen ve oyuncu ortaklığı.
@@ -16,7 +15,7 @@ const MAX = 8
 // secretId (v1.25): günün gizli yapımı ilk açılışta yazılır, gün içinde arşiv değişince başkası seçilmesin.
 // replaced: o yapım arşivden kalktığı için yenisi seçildi.
 type Day = { guesses: string[]; done: boolean; won: boolean; secretId?: string; replaced?: boolean }
-type Cell = { text: string; c: 'g' | 'y' | 'x' }
+type Cell = { text: string; c: 'g' | 'y' | 'x'; dir?: 'up' | 'down' }
 
 function compare(g: GameItem, s: GameItem): Cell[] {
   const year: Cell =
@@ -24,7 +23,7 @@ function compare(g: GameItem, s: GameItem): Cell[] {
       ? { text: '?', c: 'x' }
       : g.year === s.year
         ? { text: `${g.year}`, c: 'g' }
-        : { text: `${g.year} ${s.year > g.year ? '↑' : '↓'}`, c: Math.abs(g.year - s.year) <= 3 ? 'y' : 'x' }
+        : { text: `${g.year}`, dir: s.year > g.year ? 'up' : 'down', c: Math.abs(g.year - s.year) <= 3 ? 'y' : 'x' }
   const set = (a: string[], b: string[]): Cell => {
     const common = a.filter((x) => b.includes(x))
     if (a.length && a.length === b.length && common.length === a.length) return { text: a.slice(0, 2).join(', '), c: 'g' }
@@ -44,11 +43,16 @@ function compare(g: GameItem, s: GameItem): Cell[] {
 }
 
 // Renk görmeyenler için de: her hücrede küçük bir işaret ve ekran okuyucu etiketi (A6)
-const CELL_GLYPH: Record<Cell['c'], string> = { g: '✓', y: '≈', x: '✕' }
+// v1.28: yazı karakteri işaretler yerine dolgulu ikonlar (sarı "yakın" için uygun ikon yok, ≈ kaldı)
+const CELL_ICON: Record<Cell['c'], IconName | null> = { g: 'check', y: null, x: 'close' }
+function CellMark({ c, className = 'h-2.5 w-2.5' }: { c: Cell['c']; className?: string }) {
+  const n = CELL_ICON[c]
+  return n ? <Icon name={n} className={className} /> : <span>≈</span>
+}
 const cellLabel = (c: Cell['c']) => (c === 'g' ? tt('aynı') : c === 'y' ? tt('yakın') : tt('yok'))
 
 const CELL_CLASS: Record<Cell['c'], string> = {
-  g: 'bg-emerald-500/30 border-emerald-500/50 text-white',
+  g: 'bg-emerald-500/30 border-emerald-500/50 text-neutral-50',
   y: 'bg-amber-500/25 border-amber-400/50 text-amber-50',
   x: 'bg-neutral-800/70 border-neutral-700 text-neutral-400',
 }
@@ -62,6 +66,7 @@ export default function GununYapimi() {
   const [all, setAll] = useState<Record<string, Day>>(() => (activeProfileId ? readDaily<Day>(activeProfileId, 'gunluk') : {}))
   const st: Day = all[day] ?? { guesses: [], done: false, won: false }
   const [q, setQ] = useState('')
+  const [hi, setHi] = useState(0) // v1.28: öneri listesinde ok tuşlarıyla seçili satır
   const [fin, setFin] = useState<Finish | null>(null)
   // Profil değişince önceki profilin günü (tahminleri, serisi) görünmesin ve yeni profilin kaydının üstüne yazılmasın (v1.26, H10)
   const [dataFor, setDataFor] = useState(activeProfileId)
@@ -148,7 +153,7 @@ export default function GununYapimi() {
   }
 
   if (loading) return <PageSkeleton />
-  if (!secret) return <EmptyState art="kayit" title={tt('Yeterli yapım yok')} text={tt('Yılı, türü ve afişi dolu yapımlar gerekli.')} />
+  if (!secret) return <GameEmpty title={tt('Yeterli yapım yok')} text={tt('Yılı, türü ve afişi dolu yapımlar gerekli.')} />
 
   const last14 = Array.from({ length: 14 }, (_, i) => {
     const d = new Date()
@@ -172,15 +177,30 @@ export default function GununYapimi() {
               <input
                 autoFocus
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && sugg[0] && guess(sugg[0])}
+                onChange={(e) => {
+                  setQ(e.target.value)
+                  setHi(0)
+                }}
+                // v1.28: önerilerde ↑/↓ ile gezip Enter ile seç (yazı kutusundayken rakamlar yazıya gider)
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' && sugg.length) {
+                    e.preventDefault()
+                    setHi((h) => (h + 1) % sugg.length)
+                  } else if (e.key === 'ArrowUp' && sugg.length) {
+                    e.preventDefault()
+                    setHi((h) => (h - 1 + sugg.length) % sugg.length)
+                  } else if (e.key === 'Enter') {
+                    const pick = sugg[Math.min(hi, sugg.length - 1)]
+                    if (pick) guess(pick)
+                  }
+                }}
                 placeholder={tt('Tahminini yaz… ({0} hakkın kaldı)', MAX - st.guesses.length)}
                 className="w-full rounded-xl bg-neutral-900 border border-neutral-700 focus:border-[#00c0fa] px-4 py-3 text-base font-semibold text-neutral-100 outline-none"
               />
               {sugg.length > 0 && (
                 <div className="absolute z-10 inset-x-0 mt-1.5 rounded-xl border border-neutral-700 bg-neutral-900 overflow-hidden shadow-2xl">
-                  {sugg.map((s) => (
-                    <button key={s.id} onClick={() => guess(s)} className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-neutral-800">
+                  {sugg.map((s, i) => (
+                    <button key={s.id} onClick={() => guess(s)} onMouseEnter={() => setHi(i)} className={`w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-neutral-800 ${i === Math.min(hi, sugg.length - 1) ? 'bg-neutral-800' : ''}`}>
                       {s.poster ? <img src={s.poster} alt="" className="h-10 w-7 rounded object-cover" /> : <span className="h-10 w-7 rounded bg-neutral-800" />}
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold text-neutral-100 truncate">{s.title}</span>
@@ -196,7 +216,7 @@ export default function GununYapimi() {
               {secret.poster && <img src={secret.poster} alt="" className="h-24 w-16 rounded-lg object-cover" />}
               <div className="flex-1 min-w-0">
                 <p className={`font-bold ${st.won ? 'text-emerald-300' : 'text-rose-300'}`}>{st.won ? <span className="inline-flex items-center gap-1.5"><Icon name="party" className="h-4 w-4" />{ttx('{0} tahminde buldun!', st.guesses.length)}</span> : tt('Bugün olmadı. Gizli yapım:')}</p>
-                <p className="text-2xl font-black text-white truncate">{secret.title}</p>
+                <p className="text-2xl font-black text-neutral-50 truncate">{secret.title}</p>
                 <p className="text-sm text-neutral-400">{tt('Yarın yeni bir yapım gelecek.')}</p>
               </div>
             </div>
@@ -229,9 +249,12 @@ export default function GununYapimi() {
                         aria-label={`${heads[i]}: ${c.text} (${cellLabel(c.c)})`}
                         className={`relative flex items-center justify-center rounded-lg border px-1 py-1.5 text-[11px] font-semibold text-center leading-tight ${CELL_CLASS[c.c]}`}
                       >
-                        {c.text}
+                        <span className="inline-flex items-center gap-0.5">
+                          {c.text}
+                          {c.dir && <Icon name={c.dir === 'up' ? 'arrowUp' : 'arrowDown'} className="h-3 w-3" />}
+                        </span>
                         <span aria-hidden className="absolute top-0.5 right-1 text-[9px] opacity-80">
-                          {CELL_GLYPH[c.c]}
+                          <CellMark c={c.c} />
                         </span>
                       </div>
                     ))}
@@ -240,7 +263,14 @@ export default function GununYapimi() {
               })}
             </div>
           </div>
-          <p className="text-xs text-neutral-500">{tt('Yeşil ✓: aynı · Sarı ≈: yakın / ortak var · ✕: yok · Ok: gizli yapım daha yeni (↑) ya da daha eski (↓).')}</p>
+          <p className="text-xs text-neutral-500 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="inline-flex items-center gap-1">{tt('Yeşil')} <CellMark c="g" className="h-3 w-3" />: {tt('aynı')}</span>·
+            <span className="inline-flex items-center gap-1">{tt('Sarı')} <CellMark c="y" />: {tt('yakın / ortak var')}</span>·
+            <span className="inline-flex items-center gap-1"><CellMark c="x" className="h-3 w-3" />: {tt('yok')}</span>·
+            <span className="inline-flex items-center gap-1">
+              {tt('Ok: gizli yapım daha yeni')} (<Icon name="arrowUp" className="h-3 w-3" />) {tt('ya da daha eski')} (<Icon name="arrowDown" className="h-3 w-3" />).
+            </span>
+          </p>
         </div>
         <div className="rounded-2xl border border-neutral-800 bg-neutral-900/40 p-4">
           <p className="text-xs font-bold tracking-wider text-neutral-500 mb-3">{tt('SON 14 GÜN')}</p>

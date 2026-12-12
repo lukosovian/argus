@@ -3,6 +3,8 @@ import type { Board, Row } from '../../types'
 import { titleText } from '../../types'
 import { resolveRole } from '../../lib/roles'
 import { tt } from '../../lib/i18n'
+import ScrollRow from '../ScrollRow'
+import { CHIP_ON, CHIP_OFF } from '../../lib/theme'
 
 // "Dünyanın dört bir yanından" (öneri A1): rastgele doldurulan satırlardan 3'ten az yapımı olanlar (Hollanda,
 // Kenya, Pembe Dizi…) tek tek ekranı boş bırakmasın diye aynı sütundakiler tek bir satırda toplanır. Her kartın
@@ -63,8 +65,33 @@ export default function MixedGroupRow({
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2">
         <h2 className={titleClass}>{title}</h2>
         <span className="text-xs text-neutral-500">{subtitle}</span>
+        {/* v1.28 (N5): süzme hapları satırın altından başlığın yanına taşındı; hap değişince şerit
+            (key ile yeniden kurulup) başa döner — eskiden sağa kaymış halde kalıyordu */}
+        {groups.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5 sm:ml-2">
+            <button
+              onClick={() => setActive(null)}
+              className={`rounded-full px-3 py-1 text-xs transition ${active === null ? CHIP_ON : CHIP_OFF}`}
+            >
+              {tt('Hepsi')}
+            </button>
+            {groups.map((g) => (
+              <button
+                key={g.optionId}
+                onClick={() => setActive((a) => (a === g.optionId ? null : g.optionId))}
+                className={`inline-flex items-center gap-1.5 rounded-full py-1 pr-2.5 text-xs transition ${g.flag ? 'pl-1.5' : 'pl-2.5'} ${
+                  active === g.optionId ? CHIP_ON : CHIP_OFF
+                }`}
+              >
+                {g.flag && <Flag code={g.flag} />}
+                {g.label}
+                <span className="opacity-60">{g.rows.length}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <div className="no-scrollbar flex gap-3 overflow-x-auto -mx-4 px-4 pt-1 pb-1">
+      <ScrollRow key={active ?? 'hepsi'} className="gap-3 -mx-4! px-4! pt-1 pb-1!" arrowTop="50%">
         {cards.map(({ row, group }) => {
           const name = titleProp ? titleText(titleProp, row.values[titleProp.id]) : ''
           const image = str(row, coverProp?.id) || str(row, bannerProp?.id) || str(row, posterProp?.id)
@@ -99,30 +126,7 @@ export default function MixedGroupRow({
             </button>
           )
         })}
-      </div>
-      {groups.length > 1 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <button
-            onClick={() => setActive(null)}
-            className={`rounded-full border px-3 py-1 text-xs transition ${active === null ? 'border-transparent bg-neutral-50 text-neutral-950' : 'border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-neutral-100'}`}
-          >
-            {tt('Hepsi')}
-          </button>
-          {groups.map((g) => (
-            <button
-              key={g.optionId}
-              onClick={() => setActive((a) => (a === g.optionId ? null : g.optionId))}
-              className={`inline-flex items-center gap-1.5 rounded-full border py-1 pr-2.5 text-xs transition ${g.flag ? 'pl-1.5' : 'pl-2.5'} ${
-                active === g.optionId ? 'border-transparent bg-neutral-50 text-neutral-950' : 'border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-neutral-100'
-              }`}
-            >
-              {g.flag && <Flag code={g.flag} />}
-              {g.label}
-              <span className="opacity-60">{g.rows.length}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      </ScrollRow>
     </div>
   )
 }

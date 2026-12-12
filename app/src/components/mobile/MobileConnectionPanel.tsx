@@ -69,7 +69,7 @@ export default function MobileConnectionPanel() {
             {tt('Şimdi eşitle')}
           </button>
           {s.unpaired && s.status === 'offline' && (
-            <button onClick={() => window.dispatchEvent(new Event('argus-yeniden-bagla'))} className="text-xs rounded-lg border border-[#00c0fa]/50 bg-[#00c0fa]/10 px-3 py-1.5 text-[#bdeeff]">
+            <button onClick={() => window.dispatchEvent(new Event('argus-yeniden-bagla'))} className="text-xs rounded-lg border border-[#00c0fa]/50 bg-[#00c0fa]/10 px-3 py-1.5 text-[#7fdcff]">
               {tt('Yeniden bağlan')}
             </button>
           )}

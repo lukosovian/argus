@@ -5,6 +5,7 @@ import { api, type NewEpisodeItem } from '../lib/api'
 import { resolveRole } from '../lib/roles'
 import { onDataChanged } from '../lib/dataEvents'
 import { tt, fmtDate, EP, locale } from '../lib/i18n'
+import ScrollRow from './ScrollRow'
 
 
 // "22 Eylül", yarın/bugün/dün için kelimeyle.
@@ -108,7 +109,7 @@ export default function NewEpisodesRow({
   return (
     <div>
       <h2 className={`${titleClass ?? 'text-xl font-semibold text-neutral-200'} mb-2`}>{tt('Yeni Bölümler')}</h2>
-      <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+      <ScrollRow className="gap-3 pb-1!" arrowTop="36%">
         {shown.map((item) => {
           const row = byId.get(item.rowId)!
           const title = titleProp ? titleText(titleProp, row.values[titleProp.id]) : ''
@@ -160,7 +161,7 @@ export default function NewEpisodesRow({
             </button>
           )
         })}
-      </div>
+      </ScrollRow>
     </div>
   )
 }

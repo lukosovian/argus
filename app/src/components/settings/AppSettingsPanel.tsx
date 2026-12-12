@@ -10,6 +10,8 @@ import type { AppSettings } from '../../lib/desktopApp'
 import { LANGS, getLang, setLang, tt } from '../../lib/i18n'
 import { LineSkeleton } from '../Skeleton'
 import { NotifyExtras } from './ExtraSettings'
+import Select from '../Select'
+import LoadError from '../LoadError'
 
 // Ayarlar › Uygulama Ayarları — kullanıcı "ana sayfa ayarlarının altına Windows ayarları gibi bir yer; bilgisayar
 // açılırken açılsın, kapatınca tepsiye küçülsün" dedi, sonra önerilenlerin hepsini istedi (bildirimler, yazı
@@ -33,7 +35,6 @@ function Row({ title, description, children, dim }: { title: string; description
 type QuietSettings = AppSettings & { sessiz: boolean; sessizBas: string; sessizBit: string }
 const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`)
 function QuietHoursRow({ s, dim, onChange }: { s: QuietSettings; dim: boolean; onChange: (patch: Partial<QuietSettings>, message: string) => void }) {
-  const sel = 'rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs text-neutral-100 outline-none disabled:opacity-40'
   return (
     <Row
       title={tt('Sessiz saatler')}
@@ -48,21 +49,24 @@ function QuietHoursRow({ s, dim, onChange }: { s: QuietSettings; dim: boolean; o
           onChange={(v) => onChange({ sessiz: v }, v ? tt('Sessiz saatler açık: {0}–{1}.', s.sessizBas, s.sessizBit) : tt('Sessiz saatler kapatıldı.'))}
         />
         <div className={`flex items-center gap-1.5 ${s.sessiz ? '' : 'opacity-50'}`}>
-          <select value={s.sessizBas} disabled={dim || !s.sessiz} onChange={(e) => onChange({ sessizBas: e.target.value }, tt('Sessiz saatler: {0}–{1}.', e.target.value, s.sessizBit))} className={sel}>
-            {[...new Set([...HOURS, s.sessizBas])].sort().map((h) => (
-              <option key={h} value={h}>
-                {h}
-              </option>
-            ))}
-          </select>
+          {/* v1.28 (P7): tarayıcının açılır listesi yerine uygulamanın kendi Select'i */}
+          <Select
+            value={s.sessizBas}
+            disabled={dim || !s.sessiz}
+            onChange={(v) => onChange({ sessizBas: v }, tt('Sessiz saatler: {0}–{1}.', v, s.sessizBit))}
+            className="w-24"
+            aria-label={tt('Başlangıç saati')}
+            options={[...new Set([...HOURS, s.sessizBas])].sort().map((h) => ({ value: h, label: h }))}
+          />
           <span className="text-xs text-neutral-500">–</span>
-          <select value={s.sessizBit} disabled={dim || !s.sessiz} onChange={(e) => onChange({ sessizBit: e.target.value }, tt('Sessiz saatler: {0}–{1}.', s.sessizBas, e.target.value))} className={sel}>
-            {[...new Set([...HOURS, s.sessizBit])].sort().map((h) => (
-              <option key={h} value={h}>
-                {h}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={s.sessizBit}
+            disabled={dim || !s.sessiz}
+            onChange={(v) => onChange({ sessizBit: v }, tt('Sessiz saatler: {0}–{1}.', s.sessizBas, v))}
+            className="w-24"
+            aria-label={tt('Bitiş saati')}
+            options={[...new Set([...HOURS, s.sessizBit])].sort().map((h) => ({ value: h, label: h }))}
+          />
         </div>
       </div>
     </Row>
@@ -81,13 +85,17 @@ export default function AppSettingsPanel() {
   const bridge = typeof window !== 'undefined' ? window.argusApp : undefined
   const [s, setS] = useState<AppSettings | null>(null)
   const mobile = isMobileApp()
+  // v1.28 (H7): ayarlar okunamayınca sonsuza kadar iskelet dönüyordu
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    setFailed(false)
     bridge
       ?.getSettings()
       .then(setS)
-      .catch(() => {})
-  }, [bridge])
+      .catch(() => setFailed(true))
+  }, [bridge, attempt])
 
   async function update(patch: Partial<AppSettings>, message: string) {
     if (!bridge) return
@@ -135,7 +143,7 @@ export default function AppSettingsPanel() {
           {tt('Bu ayarlar ARGUS uygulamasında çalışır. Şu an ARGUS\'u tarayıcıda açmışsın; masaüstündeki ARGUS simgesinden açınca buradan değiştirebilirsin.')}
         </p>
       ) : !s ? (
-        <LineSkeleton />
+        failed ? <LoadError onRetry={() => setAttempt((n) => n + 1)} message={tt('Uygulama ayarları okunamadı.')} /> : <LineSkeleton />
       ) : (
         <>
           <SettingsSection title={tt('Açılış')} description={tt('Bilgisayarını açtığında ve ARGUS\'u açtığında ne olacağı.')}>

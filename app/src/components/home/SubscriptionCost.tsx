@@ -7,6 +7,7 @@ import { tt, getLang } from '../../lib/i18n'
 import { readStore, writeStore } from '../../lib/profileStore'
 import { dayIso, minutesInWindow } from '../../lib/watchWindow'
 import type { WatchedMap } from '../../types'
+import { PRIMARY_BUTTON, primaryButtonStyle } from '../../lib/theme'
 
 // Abonelik maliyeti (Abonelik sayfası): her abone olunan platform için aylık ücret girilir, son 30 günde o
 // platformdaki yapımlardan ne kadar izlendiği bulunur, "saat başı kaç ₺" hesaplanır. Ücretler profilin
@@ -53,7 +54,19 @@ function idsForNames(names: string[], platforms: Platform[]): number[] {
 const fmtMoney = (n: number) => n.toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: n < 10 ? 1 : 0 })
 const fmtHours = (min: number) => (min / 60).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: min < 600 ? 1 : 0 })
 
-export default function SubscriptionCost({ boardId, profileId, myPlatforms }: { boardId: string; profileId: string; myPlatforms: number[] }) {
+export default function SubscriptionCost({
+  boardId,
+  profileId,
+  myPlatforms,
+  onPickPlatforms,
+}: {
+  boardId: string
+  profileId: string
+  myPlatforms: number[]
+  // v1.28 (N7): hiç platform seçili değilken "Platformlarını seç" düğmesi buna basar (verilmezse sayfanın başına,
+  // Abonelik'teki "Abone olduğum platformlar" kutusuna kayar)
+  onPickPlatforms?: () => void
+}) {
   const { notify } = useToast()
   const { rows, loading: rowsLoading } = useRows(boardId)
   const { board } = useBoard(boardId)
@@ -174,7 +187,10 @@ export default function SubscriptionCost({ boardId, profileId, myPlatforms }: { 
     else next[id] = Math.round(n * 100) / 100
     if (JSON.stringify(next) === JSON.stringify(prices)) return
     setPrices(next)
-    writeStore<AbonelikStore>(profileId, 'abonelik', { prices: next }).catch(() => notify(tt('Ücret kaydedilemedi. Sunucu çalışıyor mu?'), 'danger'))
+    // v1.28 (N7): kaydedildiği hiç belli olmuyordu — kısa bir onay
+    writeStore<AbonelikStore>(profileId, 'abonelik', { prices: next })
+      .then(() => notify(next[id] ? tt('{0} ücreti kaydedildi.', platforms?.find((x) => x.id === id)?.name ?? '') : tt('Ücret silindi.'), 'success'))
+      .catch(() => notify(tt('Ücret kaydedilemedi. Sunucu çalışıyor mu?'), 'danger'))
   }
 
   const loading = rowsLoading || !board || !watched || !platforms || !rowPlatforms
@@ -182,7 +198,20 @@ export default function SubscriptionCost({ boardId, profileId, myPlatforms }: { 
     <section className="rounded-2xl border border-neutral-800 bg-neutral-900/40 p-4">
       <p className="text-sm font-semibold text-neutral-50">{tt('Aboneliklerin sana kaça geliyor?')}</p>
       <p className="text-xs text-neutral-500">{tt('Aylık ücreti yaz; son 30 günde o platformdaki yapımlardan ne kadar izlediğine göre saat başı maliyeti hesaplanır.')}</p>
-      {failed ? (
+      {myPlatforms.length === 0 ? (
+        // v1.28 (N7): platform seçilmemişken kutu boş kalıyordu, ne yapılacağı belli değildi
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-neutral-400 flex-1 min-w-[200px]">{tt('Hesaplamak için önce abone olduğun platformları seç.')}</p>
+          <button
+            type="button"
+            onClick={() => (onPickPlatforms ? onPickPlatforms() : window.scrollTo({ top: 0, behavior: 'smooth' }))}
+            style={primaryButtonStyle}
+            className={`text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON}`}
+          >
+            {tt('Platformlarını seç')}
+          </button>
+        </div>
+      ) : failed ? (
         <p className="mt-3 text-sm text-rose-400">{tt('Platform bilgisi alınamadı. TMDB anahtarını ve bağlantını kontrol et.')}</p>
       ) : loading ? (
         <p className="mt-3 text-sm text-neutral-500">{tt('Hesaplanıyor...')}</p>

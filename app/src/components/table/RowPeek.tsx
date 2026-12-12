@@ -57,7 +57,7 @@ export default function RowPeek({
       onClick={onClose}
       title={tt('Önizlemeyi kapat')}
       aria-label={tt('Önizlemeyi kapat')}
-      className="absolute top-2 right-2 z-10 h-7 w-7 flex items-center justify-center rounded-full bg-black/60 text-neutral-200 hover:bg-black/80 transition"
+      className="absolute top-2 right-2 z-10 h-7 w-7 flex items-center justify-center rounded-full bg-neutral-950/60 text-neutral-200 hover:bg-neutral-950/80 transition"
     >
       <Icon name="close" className="h-3.5 w-3.5" />
     </button>

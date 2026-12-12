@@ -7,6 +7,8 @@ import { useEscape } from '../hooks/useEscape'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { tt, ttx } from '../lib/i18n'
 import { fontReady } from '../lib/fontReady'
+import Icon from './Icon'
+import { saveOrShareImage, SHARES_INSTEAD } from '../lib/mobile/shareImage'
 
 // Koleksiyon'un paylaşılabilir görseli — kullanıcı "koleksiyonun görsel tablosunu oluşturma ekle, Flashback'teki
 // gibi PNG görselini alacağım" dedi. Raflar (sembolü, adı ve yapımlarıyla) ve istenirse tek başına olanlar,
@@ -335,15 +337,18 @@ export default function KoleksiyonImage({
   useDialogFocus(dialogRef)
   useEscape(true, onClose)
 
-  function download() {
+  // v1.28 (A12): telefonda <a download> çalışmıyordu — ortak yardımcı telefonda paylaş menüsünü açar, PC'de indirir.
+  async function download() {
     if (!url) return
-    const a = document.createElement('a')
-    a.href = url
-    a.download = tt('ARGUS Koleksiyon.png')
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    notify(tt('Koleksiyon görseli indirildi — İndirilenler klasörüne bakabilirsin.'))
+    let blob: Blob
+    try {
+      blob = await (await fetch(url)).blob()
+    } catch {
+      return notify(tt('Görsel oluşturulamadı.'), 'danger')
+    }
+    const r = await saveOrShareImage(blob, tt('ARGUS Koleksiyon.png'), tt('Koleksiyon görseli'))
+    if (r === 'saved') notify(tt('Koleksiyon görseli indirildi — İndirilenler klasörüne bakabilirsin.'))
+    else if (r === 'failed') notify(tt('Görsel paylaşılamadı.'), 'danger')
   }
 
   return createPortal(
@@ -356,8 +361,8 @@ export default function KoleksiyonImage({
               {ttx('{0} raf{1}{2}', shelves.length, withLoose ? tt(' + {0} tek başına yapım', loose.length - cut) : '', filtered ? tt(' · sayfadaki süzgeç (Film/Dizi, sembol, arama) görsele de uygulandı') : '')}
             </p>
           </div>
-          <button onClick={onClose} aria-label={tt('Kapat')} className="h-9 w-9 shrink-0 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-lg">
-            ×
+          <button onClick={onClose} aria-label={tt('Kapat')} className="h-9 w-9 shrink-0 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300">
+            <Icon name="close" className="h-4 w-4 mx-auto" />
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -368,8 +373,9 @@ export default function KoleksiyonImage({
             >
               {ttx('Tek başına olanlar da olsun ({0})', loose.length)}</button>
           )}
-          <button onClick={download} disabled={!url} style={primaryButtonStyle} className={`ml-auto text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON} disabled:opacity-50`}>
-            {tt('↓ PNG olarak indir')}
+          <button onClick={() => void download()} disabled={!url} style={primaryButtonStyle} className={`ml-auto text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON} disabled:opacity-50 inline-flex items-center gap-1.5`}>
+            <Icon name={SHARES_INSTEAD ? 'share' : 'download'} className="h-4 w-4" />
+            {SHARES_INSTEAD ? tt('Paylaş / kaydet') : tt('PNG olarak indir')}
           </button>
         </div>
         {cut > 0 && <p className="text-xs text-amber-400 mb-2">{ttx('Görsel çok uzun olduğu için tek başına olanlardan son {0} tanesi sığmadı.', cut)}</p>}

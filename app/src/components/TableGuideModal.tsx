@@ -15,6 +15,7 @@ import {
 import { useEscape } from '../hooks/useEscape'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { tt } from '../lib/i18n'
+import ModalClose from './ModalClose'
 
 // Arşiv tablosunun sağ üstündeki "i" butonuyla açılan kullanım rehberi — kullanıcı "burası
 // nedir nasıl kullanılır wireframelerle bi infografik hazırla... oyuncu ekleme, sütun tipini
@@ -344,13 +345,7 @@ export default function TableGuideModal({ onClose }: { onClose: () => void }) {
                 {tt('Burası arşivinin tamamı: her satır bir film/dizi, her sütun onun bir bilgisi. Sütunları sen belirlersin, istediğini ekler, silersin.')}
               </p>
             </div>
-            <button
-              onClick={onClose}
-              aria-label={tt('Kapat')}
-              className="h-8 w-8 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 flex items-center justify-center text-neutral-400 hover:text-neutral-50 text-lg leading-none transition"
-            >
-              ×
-            </button>
+            <ModalClose onClick={onClose} />
           </div>
           <div className="flex flex-wrap gap-1.5 mt-4">
             {SECTIONS.map((s) => (

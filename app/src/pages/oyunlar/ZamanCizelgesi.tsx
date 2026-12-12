@@ -3,9 +3,8 @@ import { useArchive } from './useArchive'
 import { preferWatched, sfx, shuffle, type GameItem } from '../../lib/games'
 import { tt, ttx } from '../../lib/i18n'
 import PageSkeleton from '../../components/Skeleton'
-import EmptyState from '../../components/EmptyState'
 import Icon from '../../components/Icon'
-import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG } from '../../components/oyun/GameShell'
+import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG, NEXT_BTN, GameEmpty } from '../../components/oyun/GameShell'
 
 // G3 Zaman çizelgesi (v1.24): 5 yapımı çıkış yılına göre eskiden yeniye diz (sürükle ya da oklar). Kontrol edince doğru
 // yerdekiler yeşil yanar, yıllar görünür. 5 tur; doğru yer başına 20 puan, hepsi doğruysa +50.
@@ -91,7 +90,7 @@ export default function ZamanCizelgesi() {
   }
 
   if (loading) return <PageSkeleton />
-  if (new Set(items.map((x) => x.year)).size < PER) return <EmptyState art="kayit" title={tt('Yeterli yapım yok')} text={tt('En az 5 farklı yılda çıkmış, afişi olan yapım gerekli.')} />
+  if (new Set(items.map((x) => x.year)).size < PER) return <GameEmpty title={tt('Yeterli yapım yok')} text={tt('En az 5 farklı yılda çıkmış, afişi olan yapım gerekli.')} />
 
   return (
     <GameShell game="zaman" title={tt('Zaman çizelgesi')} subtitle={tt('Eskiden yeniye sırala.')} score={phase === 'play' ? score : undefined}>
@@ -113,7 +112,7 @@ export default function ZamanCizelgesi() {
       ) : (
         <div className="max-w-2xl mx-auto">
           <div className="flex items-center justify-between text-xs font-bold text-neutral-500 mb-2 px-1">
-            <span>⬆ {tt('EN ESKİ')}</span>
+            <span className="inline-flex items-center gap-1"><Icon name="arrowUp" className="h-3.5 w-3.5" />{tt('EN ESKİ')}</span>
             <span>
               {tt('Tur')} {round + 1}/{ROUNDS}
             </span>
@@ -153,7 +152,7 @@ export default function ZamanCizelgesi() {
                     className={`flex w-6 select-none flex-col items-center text-sm font-bold text-neutral-500 ${checked ? '' : 'cursor-grab active:cursor-grabbing'}`}
                     style={{ touchAction: 'none' }}
                   >
-                    {!checked && <span className="text-[10px] leading-none text-neutral-600">⋮⋮</span>}
+                    {!checked && <Icon name="menu" className="h-3.5 w-3.5 text-neutral-600" />}
                     {i + 1}
                   </span>
                   <img src={x.poster} alt="" className="h-16 w-11 rounded-md object-cover" />
@@ -161,11 +160,11 @@ export default function ZamanCizelgesi() {
                   <span className={`font-mono text-sm font-bold ${checked ? (ok ? 'text-emerald-300' : 'text-rose-300') : 'text-neutral-600'}`}>{checked ? x.year : '????'}</span>
                   {!checked && (
                     <span className="flex gap-1">
-                      <button onClick={() => move(i, i - 1)} disabled={i === 0} className="h-8 w-8 rounded-lg border border-neutral-700 text-neutral-300 hover:border-neutral-500 disabled:opacity-30">
-                        ↑
+                      <button onClick={() => move(i, i - 1)} disabled={i === 0} className="h-8 w-8 rounded-lg border border-neutral-700 text-neutral-300 hover:border-neutral-500 disabled:opacity-30 inline-flex items-center justify-center" aria-label={tt('Yukarı taşı')}>
+                        <Icon name="arrowUp" className="h-4 w-4" />
                       </button>
-                      <button onClick={() => move(i, i + 1)} disabled={i === list.length - 1} className="h-8 w-8 rounded-lg border border-neutral-700 text-neutral-300 hover:border-neutral-500 disabled:opacity-30">
-                        ↓
+                      <button onClick={() => move(i, i + 1)} disabled={i === list.length - 1} className="h-8 w-8 rounded-lg border border-neutral-700 text-neutral-300 hover:border-neutral-500 disabled:opacity-30 inline-flex items-center justify-center" aria-label={tt('Aşağı taşı')}>
+                        <Icon name="arrowDown" className="h-4 w-4" />
                       </button>
                     </span>
                   )}
@@ -174,7 +173,7 @@ export default function ZamanCizelgesi() {
             })}
           </div>
           <div className="flex items-center justify-between text-xs font-bold text-neutral-500 mt-2 px-1">
-            <span>⬇ {tt('EN YENİ')}</span>
+            <span className="inline-flex items-center gap-1"><Icon name="arrowDown" className="h-3.5 w-3.5" />{tt('EN YENİ')}</span>
           </div>
           <div className="mt-4 flex items-center gap-3">
             {!checked ? (
@@ -184,7 +183,7 @@ export default function ZamanCizelgesi() {
             ) : (
               <>
                 <p className="flex-1 font-bold text-neutral-100">{correct === PER ? tt('Hepsi doğru! +{0}', correct * 20 + 50) : tt('{0}/{1} doğru yerde · +{2}', correct, PER, correct * 20)}</p>
-                <button onClick={next} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-black">
+                <button onClick={next} className={NEXT_BTN} style={PRIMARY_BG}>
                   {round + 1 >= ROUNDS ? tt('Sonuçlar') : tt('Sonraki tur')}
                 </button>
               </>

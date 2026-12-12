@@ -5,6 +5,7 @@ import { OPTION_COLORS, type PropertyDef, type PropertyType, type RatingCriterio
 import AnchoredMenu from './AnchoredMenu'
 import PropertyTypePicker from './PropertyTypePicker'
 import Checkbox from './Checkbox'
+import Icon from './Icon'
 import { useToast } from '../hooks/useToast'
 import { tt, ttx } from '../lib/i18n'
 
@@ -32,8 +33,8 @@ function CriterionRow({
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         className="flex-1 min-w-0 rounded-md bg-neutral-800 border border-neutral-700 px-2 py-1 text-neutral-100 text-xs outline-none focus:border-neutral-500"
       />
-      <button onClick={onDelete} aria-label={tt('{0} kriterini sil', criterion.name)} title={tt('Sil')} className="text-neutral-600 hover:text-rose-400 text-xs shrink-0 px-1">
-        ×
+      <button onClick={onDelete} aria-label={tt('{0} kriterini sil', criterion.name)} title={tt('Sil')} className="text-neutral-600 hover:text-rose-400 shrink-0 p-1">
+        <Icon name="close" className="h-3 w-3" />
       </button>
     </div>
   )
@@ -157,8 +158,8 @@ function OptionRow({
             ⇢
           </button>
         )}
-        <button onClick={onDelete} aria-label={tt('{0} seçeneğini sil', option.label)} className="text-neutral-600 hover:text-rose-400 text-xs shrink-0 px-1">
-          ×
+        <button onClick={onDelete} aria-label={tt('{0} seçeneğini sil', option.label)} className="text-neutral-600 hover:text-rose-400 shrink-0 p-1">
+          <Icon name="close" className="h-3 w-3" />
         </button>
       </div>
       {pickingColor && (
@@ -405,6 +406,16 @@ export default function ColumnMenu({
     if (ok) onDeleteOption(o.id)
   }
 
+  // v1.28 (A9): puan kriterini silmek de onay istesin — o kritere verilmiş bütün puanlar gidiyor.
+  async function handleDeleteCriterion(c: RatingCriterion) {
+    const ok = await confirm({
+      message: tt('"{0}" kriteri silinsin mi? Bu kritere verilmiş puanlar da silinir.', c.name),
+      confirmLabel: tt('Sil'),
+      tone: 'danger',
+    })
+    if (ok) onDeleteCriterion(c.id)
+  }
+
   function commitName() {
     if (name.trim() && name.trim() !== property.name) onRename(name.trim())
   }
@@ -492,7 +503,7 @@ export default function ColumnMenu({
                 isCover ? 'bg-neutral-800 text-neutral-50' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-50'
               }`}
             >
-              {isCover ? tt('✓ Kapak Görseli') : tt('Kapak Görseli Yap')}
+              {isCover ? <span className="inline-flex items-center gap-1"><Icon name="check" className="h-3 w-3" />{tt('Kapak Görseli')}</span> : tt('Kapak Görseli Yap')}
             </button>
             <button
               type="button"
@@ -501,7 +512,7 @@ export default function ColumnMenu({
                 isTitleImage ? 'bg-neutral-800 text-neutral-50' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-50'
               }`}
             >
-              {isTitleImage ? tt('✓ Vitrin Başlık Görseli') : tt('Vitrin Başlık Görseli Yap')}
+              {isTitleImage ? <span className="inline-flex items-center gap-1"><Icon name="check" className="h-3 w-3" />{tt('Vitrin Başlık Görseli')}</span> : tt('Vitrin Başlık Görseli Yap')}
             </button>
             <p className="text-[11px] text-neutral-600 px-2">
               {tt('Bir kayıtta bu görsel doluysa vitrinde/detayda yazı yerine bu görsel gösterilir, boşsa başlık yazısına dönülür.')}
@@ -598,7 +609,7 @@ export default function ColumnMenu({
                 key={c.id}
                 criterion={c}
                 onRename={(name) => onRenameCriterion(c.id, name)}
-                onDelete={() => onDeleteCriterion(c.id)}
+                onDelete={() => void handleDeleteCriterion(c)}
               />
             ))}
             <NewCriterionInput onAdd={onAddCriterion} />

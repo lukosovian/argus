@@ -15,6 +15,8 @@ import { resolveRole } from '../lib/roles'
 import { fmtDate, tt } from '../lib/i18n'
 import PageSkeleton from '../components/Skeleton'
 import Icon from '../components/Icon'
+import EmptyState from '../components/EmptyState'
+import { CHIP_OFF, CHIP_ON } from '../lib/theme'
 import AchievementMedal from '../components/AchievementMedal'
 import RowDetailModal from '../components/RowDetailModal'
 import { BASARIM_EVT, BASARIM_STORE, legacyBasarim, mergeBasarim, type BasarimData } from '../components/AchievementWatcher'
@@ -151,7 +153,8 @@ export default function Basarimlar() {
         </div>
       </PosterWallHero>
 
-      <div className="flex gap-1 rounded-xl border border-neutral-800 bg-neutral-900/70 p-1 w-fit">
+      {/* v1.28: süzgeç düğmeleri uygulamanın ortak çip renklerinde */}
+      <div className="flex flex-wrap gap-2">
         {(
           [
             ['hepsi', tt('Hepsi')],
@@ -159,11 +162,31 @@ export default function Basarimlar() {
             ['devam', tt('Devam edenler')],
           ] as const
         ).map(([k, label]) => (
-          <button key={k} onClick={() => setFilter(k)} className={`text-sm rounded-lg px-3.5 py-1.5 transition ${filter === k ? 'bg-neutral-800 text-neutral-50 ring-1 ring-amber-400/40' : 'text-neutral-400 hover:text-neutral-100'}`}>
+          <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k} className={`text-sm rounded-full px-3.5 py-1.5 transition ${filter === k ? CHIP_ON : CHIP_OFF}`}>
             {label}
           </button>
         ))}
       </div>
+
+      {/* v1.28: "Açtıklarım" seçiliyken hiç rozet yoksa sayfa bomboş kalıyordu */}
+      {shown.length === 0 && (
+        <EmptyState
+          art="kayit"
+          compact
+          title={filter === 'kazanilan' ? tt('Henüz rozet açmadın') : tt('Burada gösterilecek rozet yok')}
+          text={
+            filter === 'kazanilan'
+              ? tt('Yapım izleyip arşivine işaretledikçe, puan verdikçe ve dizileri bitirdikçe rozetler açılır. "Devam edenler"de hangisine ne kadar kaldığını görebilirsin.')
+              : tt('Bütün rozetlerin son seviyesine ulaştın.')
+          }
+        >
+          {filter === 'kazanilan' && (
+            <button onClick={() => setFilter('devam')} className={`text-sm rounded-full px-4 py-1.5 ${CHIP_OFF}`}>
+              {tt('Devam edenleri gör')}
+            </button>
+          )}
+        </EmptyState>
+      )}
 
       {GROUPS.map((g) => {
         const items = shown.filter((a) => a.group === g)
@@ -253,7 +276,7 @@ function BadgeDetail({ a, board, dates, onClose }: { a: Achievement; board: Boar
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={a.title} className={`fixed inset-0 z-[70] ${detail ? 'hidden' : 'flex'} items-start justify-center overflow-y-auto bg-black/75 backdrop-blur-sm p-4 sm:p-8`} onClick={onClose}>
       <div className="relative w-full max-w-4xl overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950 shadow-2xl" onClick={(e) => e.stopPropagation()} style={{ animation: 'argus-toast-in .25s ease-out' }}>
         <div className="relative px-6 pt-6 pb-5 sm:px-8" style={{ background: `radial-gradient(ellipse at 15% 0%, ${a.colors[0]}66, transparent 60%), radial-gradient(ellipse at 90% 0%, ${TIER_COLORS[a.level][0]}40, transparent 60%)` }}>
-          <button onClick={onClose} className="absolute right-4 top-4 rounded-full bg-black/40 px-3 py-1 text-sm text-neutral-300 hover:text-white transition">
+          <button onClick={onClose} className="absolute right-4 top-4 rounded-full bg-black/40 px-3 py-1 text-sm text-neutral-300 hover:text-neutral-50 transition">
             {tt('Kapat')}
           </button>
           <div className="group flex flex-wrap items-center gap-6">
@@ -300,7 +323,7 @@ function BadgeDetail({ a, board, dates, onClose }: { a: Achievement; board: Boar
             ))}
           </div>
           {a.related.length > limit && (
-            <button onClick={() => setLimit((l) => l + PAGE * 2)} className="mt-4 rounded-full border border-neutral-700 px-4 py-1.5 text-sm text-neutral-300 hover:text-white transition">
+            <button onClick={() => setLimit((l) => l + PAGE * 2)} className="mt-4 rounded-full border border-neutral-700 px-4 py-1.5 text-sm text-neutral-300 hover:text-neutral-50 transition">
               {tt('Daha fazla göster ({0})', a.related.length - limit)}
             </button>
           )}

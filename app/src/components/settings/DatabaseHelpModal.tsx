@@ -4,6 +4,7 @@ import { tt } from '../../lib/i18n'
 import { useEscape } from '../../hooks/useEscape'
 import { useDialogFocus } from '../../hooks/useDialogFocus'
 import { GearIcon } from '../toolbarIcons'
+import ModalClose from '../ModalClose'
 
 // Ayarlar → Veritabanı başlığının yanındaki "?" ile açılan, bu bölümün nasıl çalıştığını
 // Yardım Merkezi'yle aynı derinlikte anlatan pencere — her bir alt-sekme (Arşivler/Şablonlar/
@@ -226,13 +227,7 @@ export default function DatabaseHelpModal({ onClose }: { onClose: () => void }) 
       <div className="w-full max-w-4xl bg-neutral-900 border border-neutral-800 rounded-2xl p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between mb-1">
           <h2 className="text-lg font-semibold text-neutral-50">{tt('Veritabanı Nasıl Çalışır?')}</h2>
-          <button
-            onClick={onClose}
-            aria-label={tt('Kapat')}
-            className="h-8 w-8 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 flex items-center justify-center text-neutral-400 hover:text-neutral-50 text-lg leading-none transition"
-          >
-            ×
-          </button>
+          <ModalClose onClick={onClose} />
         </div>
         <p className="text-sm text-neutral-500 mb-6">
           {tt('Bu sekmenin dört bölümü ve içindeki bir arşivde API\'nin nasıl kullanılacağı — Yardım Merkezi\'ndeki gibi, burada da her adımın küçük bir taslağı var.')}

@@ -26,6 +26,7 @@ import { tt, ttx, monthNames, dayNames, fmtDate, getLang, EP } from '../lib/i18n
 import PageSkeleton from '../components/Skeleton'
 import { drawAndDownload, drawMonthCard } from '../lib/canvasShare'
 import Icon from '../components/Icon'
+import ModalClose from '../components/ModalClose'
 import DateField from '../components/DateField'
 import { planDays, remainingEpisodes, type Plans } from '../components/SeriesPlan'
 import { isSeriesRow } from '../lib/watchWindow'
@@ -51,9 +52,20 @@ function parseYmd(s: string): Date {
   return new Date(y, (m || 1) - 1, d || 1)
 }
 // "2025-03-12" → "12.03.25"
+// v1.28: günü bilinmeyen izlemeler ("2019" ya da "?") gün panelinde "undefined.undefined.?" görünüyordu;
+// sadece yıl olanlar yıl olarak, hiç bilinmeyenler "Tarih bilinmiyor" diye yazılır.
 function shortDate(s: string): string {
+  if (isUnknownDate(s)) return tt('Tarih bilinmiyor')
+  if (isYearOnly(s)) return s
   const [y, m, d] = s.split('-')
   return `${d}.${m}.${y ?? ''}`
+}
+// Sıralama anahtarı: "?" en eskiye (yoksa "en son izlediğin" sanılıyordu), "2019" o yılın başına düşer.
+function dateSortKey(s: string): string {
+  return isUnknownDate(s) ? '' : s
+}
+function sortDates(ds: string[]): string[] {
+  return ds.slice().sort((a, b) => dateSortKey(a).localeCompare(dateSortKey(b)))
 }
 // Haftanın günü olmadan ("12 Mart 2025" / "March 12, 2025")
 function dateOnly(s: string): string {
@@ -641,51 +653,63 @@ export default function Takvim() {
             const day = openDay
             const eps = opts.episodes ?? []
             let autoWatched = false
-            // Bölümler: o kaydın bölüm haritasına bu günün tarihi eklenir.
-            if (eps.length > 0) {
-              const current = (await api.getWatched())[row.id] ?? {}
-              const next = { ...current }
-              for (const [s, e] of eps) {
-                const k = episodeKey(s, e)
-                const list = next[k] ?? []
-                if (!list.includes(day)) next[k] = [...list, day].sort()
-              }
-              autoWatched = Boolean((await api.saveRowWatched(row.id, next)).autoWatched)
-            }
-            // İzleme tarihi (film ya da "diziyi bitirdim") ve durum.
-            const fresh = (await api.getRows(board.id)).find((r) => r.id === row.id) ?? row
-            const values = { ...fresh.values }
-            let changed = false
-            const dateProp = resolveRole(board, 'izlemeTarihi')
-            if (opts.addDate && dateProp) {
-              const v = values[dateProp.id]
-              if (dateProp.type === 'multidate') {
-                const list = Array.isArray(v) ? (v as string[]) : typeof v === 'string' && v ? [v] : []
-                let entry = day
-                if (opts.extendEntry && list.includes(opts.extendEntry)) {
-                  // "Şu gün başladığımı bugün bitirdim": o öğe aralığa dönüşür
-                  entry = makeEntry(parseEntry(opts.extendEntry).start, day)
-                  values[dateProp.id] = list.map((x) => (x === opts.extendEntry ? entry : x)).sort()
-                } else {
-                  if (opts.rangeStart && opts.rangeStart < day) entry = makeEntry(opts.rangeStart, day)
-                  values[dateProp.id] = list.some((x) => entryTouches(x, day)) ? list : [...list, entry].sort()
+            // v1.28: kaydetme yarıda hata verirse (bölümler yazıldı, izleme tarihi yazılamadı gibi) bölüm
+            // işaretleri eski haline döner, kırmızı uyarı çıkar ve panel sunucudaki duruma göre tazelenir.
+            let prevEps: Record<string, string[]> | null = null
+            try {
+              // Bölümler: o kaydın bölüm haritasına bu günün tarihi eklenir.
+              if (eps.length > 0) {
+                const current = (await api.getWatched())[row.id] ?? {}
+                prevEps = current
+                const next = { ...current }
+                for (const [s, e] of eps) {
+                  const k = episodeKey(s, e)
+                  const list = next[k] ?? []
+                  if (!list.includes(day)) next[k] = [...list, day].sort()
                 }
-              } else values[dateProp.id] = day
-              changed = true
-            }
-            const durumProp = resolveRole(board, 'durum')
-            // Bütün bölümler bittiği için sunucu diziyi İzlendi yaptıysa üstüne "İzleniyor" yazılmasın.
-            // Sezon Finali / Final zaten izlendi sayılır; üstüne İzlendi yazılmaz (v1.24)
-            const keepDone = opts.status === 'izlendi' && durumProp && isWatchedStatus(board, values[durumProp.id])
-            if (opts.status && durumProp && !keepDone && !(autoWatched && opts.status === 'izleniyor')) {
-              const statusId = resolveStatusOption(board, opts.status)
-              if (statusId) {
-                values[durumProp.id] = statusId
+                autoWatched = Boolean((await api.saveRowWatched(row.id, next)).autoWatched)
+              }
+              // İzleme tarihi (film ya da "diziyi bitirdim") ve durum.
+              const fresh = (await api.getRows(board.id)).find((r) => r.id === row.id) ?? row
+              const values = { ...fresh.values }
+              let changed = false
+              const dateProp = resolveRole(board, 'izlemeTarihi')
+              if (opts.addDate && dateProp) {
+                const v = values[dateProp.id]
+                if (dateProp.type === 'multidate') {
+                  const list = Array.isArray(v) ? (v as string[]) : typeof v === 'string' && v ? [v] : []
+                  let entry = day
+                  if (opts.extendEntry && isFullDate(parseEntry(opts.extendEntry).start) && list.includes(opts.extendEntry)) {
+                    // "Şu gün başladığımı bugün bitirdim": o öğe aralığa dönüşür
+                    entry = makeEntry(parseEntry(opts.extendEntry).start, day)
+                    values[dateProp.id] = list.map((x) => (x === opts.extendEntry ? entry : x)).sort()
+                  } else {
+                    if (opts.rangeStart && isFullDate(opts.rangeStart) && opts.rangeStart < day) entry = makeEntry(opts.rangeStart, day)
+                    values[dateProp.id] = list.some((x) => entryTouches(x, day)) ? list : [...list, entry].sort()
+                  }
+                } else values[dateProp.id] = day
                 changed = true
               }
+              const durumProp = resolveRole(board, 'durum')
+              // Bütün bölümler bittiği için sunucu diziyi İzlendi yaptıysa üstüne "İzleniyor" yazılmasın.
+              // Sezon Finali / Final zaten izlendi sayılır; üstüne İzlendi yazılmaz (v1.24)
+              const keepDone = opts.status === 'izlendi' && durumProp && isWatchedStatus(board, values[durumProp.id])
+              if (opts.status && durumProp && !keepDone && !(autoWatched && opts.status === 'izleniyor')) {
+                const statusId = resolveStatusOption(board, opts.status)
+                if (statusId) {
+                  values[durumProp.id] = statusId
+                  changed = true
+                }
+              }
+              if (changed) await saveRow({ values, createdAt: fresh.createdAt, updatedAt: Date.now() }, fresh.id)
+            } catch (e) {
+              if (prevEps) await api.saveRowWatched(row.id, prevEps).catch(() => {})
+              await api.getWatched().then(setWatched).catch(() => {})
+              notifyDataChanged(board.id)
+              notify(e instanceof Error && e.message ? e.message : tt('Eklenemedi, tekrar dene.'), 'danger')
+              throw e
             }
-            if (changed) await saveRow({ values, createdAt: fresh.createdAt, updatedAt: Date.now() }, fresh.id)
-            setWatched(await api.getWatched())
+            setWatched(await api.getWatched().catch(() => watched))
             notifyDataChanged(board.id)
             const tp = board.properties.find((p) => p.id === board.titlePropertyId)
             const name = tp ? titleText(tp, row.values[tp.id]) : tt('Kayıt')
@@ -700,37 +724,48 @@ export default function Takvim() {
               confirmLabel: tt('Kaldır'),
             })
             if (!ok) return
-            // O günün bölüm işaretleri
-            if (ev.episodeCount) {
-              const current = (await api.getWatched())[ev.row.id] ?? {}
-              const next: Record<string, string[]> = {}
-              for (const [k, ds] of Object.entries(current)) {
-                const left = (ds ?? []).filter((d) => d !== day)
-                if (left.length) next[k] = left
+            // v1.28: ekleme gibi kaldırma da yarıda kalırsa bölüm işaretleri geri yazılır, kırmızı uyarı çıkar.
+            let prevEps: Record<string, string[]> | null = null
+            try {
+              // O günün bölüm işaretleri
+              if (ev.episodeCount) {
+                const current = (await api.getWatched())[ev.row.id] ?? {}
+                prevEps = current
+                const next: Record<string, string[]> = {}
+                for (const [k, ds] of Object.entries(current)) {
+                  const left = (ds ?? []).filter((d) => d !== day)
+                  if (left.length) next[k] = left
+                }
+                await api.saveRowWatched(ev.row.id, next)
               }
-              await api.saveRowWatched(ev.row.id, next)
-            }
-            // İzleme tarihinden o günü bir kez çıkar
-            if (ev.kind === 'watch') {
-              const dateProp = resolveRole(board, 'izlemeTarihi')
-              const fresh = (await api.getRows(board.id)).find((r) => r.id === ev.row.id) ?? ev.row
-              if (dateProp) {
-                const values = { ...fresh.values }
-                const v = values[dateProp.id]
-                if (Array.isArray(v)) {
-                  const list = [...(v as string[])]
-                  const target = ev.entry ?? day
-                  const i = list.indexOf(target)
-                  // Aralığın bitiş gününden kaldırılırsa sadece bitiş gider (başladığın gün kalır);
-                  // başlangıç gününden ya da tek günden kaldırılırsa o izlemenin tamamı gider.
-                  if (i >= 0 && ev.part === 'end') list[i] = parseEntry(target).start
-                  else if (i >= 0) list.splice(i, 1)
-                  values[dateProp.id] = list
-                } else if (v === day) values[dateProp.id] = dateProp.type === 'multidate' ? [] : ''
-                await saveRow({ values, createdAt: fresh.createdAt, updatedAt: Date.now() }, fresh.id)
+              // İzleme tarihinden o günü bir kez çıkar
+              if (ev.kind === 'watch') {
+                const dateProp = resolveRole(board, 'izlemeTarihi')
+                const fresh = (await api.getRows(board.id)).find((r) => r.id === ev.row.id) ?? ev.row
+                if (dateProp) {
+                  const values = { ...fresh.values }
+                  const v = values[dateProp.id]
+                  if (Array.isArray(v)) {
+                    const list = [...(v as string[])]
+                    const target = ev.entry ?? day
+                    const i = list.indexOf(target)
+                    // Aralığın bitiş gününden kaldırılırsa sadece bitiş gider (başladığın gün kalır);
+                    // başlangıç gününden ya da tek günden kaldırılırsa o izlemenin tamamı gider.
+                    if (i >= 0 && ev.part === 'end') list[i] = parseEntry(target).start
+                    else if (i >= 0) list.splice(i, 1)
+                    values[dateProp.id] = list
+                  } else if (v === day) values[dateProp.id] = dateProp.type === 'multidate' ? [] : ''
+                  await saveRow({ values, createdAt: fresh.createdAt, updatedAt: Date.now() }, fresh.id)
+                }
               }
+            } catch (e) {
+              if (prevEps) await api.saveRowWatched(ev.row.id, prevEps).catch(() => {})
+              await api.getWatched().then(setWatched).catch(() => {})
+              notifyDataChanged(board.id)
+              notify(e instanceof Error && e.message ? e.message : tt('Kaldırılamadı, tekrar dene.'), 'danger')
+              return
             }
-            setWatched(await api.getWatched())
+            setWatched(await api.getWatched().catch(() => watched))
             notifyDataChanged(board.id)
             notify(tt('"{0}" bu günden kaldırıldı.', name))
           }}
@@ -934,14 +969,14 @@ function MonthView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className={`${MOBILE ? 'hidden' : 'flex'} items-center gap-2`}>
-          <button onClick={onPrev} aria-label={tt('Önceki ay')} className="h-9 w-9 rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-50 transition">
-            ‹
+          <button onClick={onPrev} aria-label={tt('Önceki ay')} className="h-9 w-9 flex items-center justify-center rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-50 transition">
+            <Icon name="chevronLeft" className="h-4 w-4" />
           </button>
           <h2 className="text-xl sm:text-2xl font-semibold text-neutral-50 min-w-[10rem] text-center">
             {TR_MONTHS[month]} {year}
           </h2>
-          <button onClick={onNext} aria-label={tt('Sonraki ay')} className="h-9 w-9 rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-50 transition">
-            ›
+          <button onClick={onNext} aria-label={tt('Sonraki ay')} className="h-9 w-9 flex items-center justify-center rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 hover:text-neutral-50 transition">
+            <Icon name="chevronRight" className="h-4 w-4" />
           </button>
           {!today.startsWith(monthPrefix) && (
             <button onClick={onToday} className="ml-1 text-sm text-[#00c0fa] hover:underline">
@@ -1261,9 +1296,7 @@ function SummaryListModal({
             <h3 className="text-lg font-semibold text-neutral-50">{title}</h3>
             <p className="text-xs text-neutral-500">{tt('{0} kayıt · birine tıklayınca detayı açılır', events.length)}</p>
           </div>
-          <button onClick={onClose} aria-label={tt('Kapat')} className="h-8 w-8 flex items-center justify-center rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 text-neutral-400 hover:text-neutral-50">
-            <Icon name="close" className="h-3.5 w-3.5" />
-          </button>
+          <ModalClose onClick={onClose} />
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {groups.map(([d, evs]) => (
@@ -1346,12 +1379,12 @@ function YearView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <button onClick={() => onYear(year - 1)} className="h-9 w-9 rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 transition">
-            ‹
+          <button onClick={() => onYear(year - 1)} aria-label={tt('Önceki yıl')} className="h-9 w-9 flex items-center justify-center rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 transition">
+            <Icon name="chevronLeft" className="h-4 w-4" />
           </button>
           <YearInput year={year} onYear={onYear} />
-          <button onClick={() => onYear(year + 1)} className="h-9 w-9 rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 transition">
-            ›
+          <button onClick={() => onYear(year + 1)} aria-label={tt('Sonraki yıl')} className="h-9 w-9 flex items-center justify-center rounded-lg border border-neutral-800 text-neutral-300 hover:border-neutral-600 transition">
+            <Icon name="chevronRight" className="h-4 w-4" />
           </button>
           {!today.startsWith(String(year)) && (
             <button onClick={onToday} className="ml-1 text-sm text-[#00c0fa] hover:underline">
@@ -1797,6 +1830,8 @@ function DayPanel({
     setBusy(true)
     try {
       await fn()
+    } catch {
+      // Hata uyarısı onAdd/onRemove içinde gösterildi; seçim ekranı açık kalır (v1.28)
     } finally {
       setBusy(false)
     }
@@ -1810,7 +1845,8 @@ function DayPanel({
     const limit = new Date(parseYmd(date).getTime() - 30 * 864e5)
     const cands = list.filter((x) => {
       const e = parseEntry(x)
-      return !e.end && e.start < date && parseYmd(e.start) >= limit
+      // v1.28: "2019" / "?" gibi günü bilinmeyenler aralık başı olamaz
+      return !e.end && isFullDate(e.start) && e.start < date && parseYmd(e.start) >= limit
     })
     return cands.sort().pop() ?? null
   }
@@ -1844,7 +1880,7 @@ function DayPanel({
     const series = seasonsOf(r).length > 0
     if (series) {
       let last: { d: string; k: string } | null = null
-      for (const [k, ds] of Object.entries(watched[r.id] ?? {})) for (const d of ds ?? []) if (!last || d > last.d) last = { d, k }
+      for (const [k, ds] of Object.entries(watched[r.id] ?? {})) for (const d of ds ?? []) if (!last || dateSortKey(d) > dateSortKey(last.d)) last = { d, k }
       if (!last) return tt('Dizi · henüz bölüm işaretlemedin')
       const [sn, en] = last.k.split('-')
       return tt('Dizi · en son {0} ({1})', `S${sn}${EP()}${en}`, shortDate(last.d))
@@ -1875,7 +1911,19 @@ function DayPanel({
           <span className="block text-sm text-neutral-200 truncate">{look.title(r)}</span>
           <span className="block text-[11px] text-neutral-500 truncate">{watchInfo(r)}</span>
         </span>
-        <span className="text-xs text-[#00c0fa] shrink-0">{series ? tt('Bölüm seç ›') : tt('+ Ekle')}</span>
+        <span className="inline-flex items-center gap-0.5 text-xs text-[#00c0fa] shrink-0">
+          {series ? (
+            <>
+              {tt('Bölüm seç')}
+              <Icon name="chevronRight" className="h-3.5 w-3.5" />
+            </>
+          ) : (
+            <>
+              <Icon name="plus" className="h-3.5 w-3.5" />
+              {tt('Ekle')}
+            </>
+          )}
+        </span>
       </button>
     )
   }
@@ -1904,9 +1952,7 @@ function DayPanel({
             <p className="text-xs text-neutral-500">{date === today ? tt('Bugün') : date > today ? tt('İleride') : tt('Geçmiş')}</p>
             <h2 className="text-lg font-semibold text-neutral-50">{dayLabel(date)}</h2>
           </div>
-          <button onClick={onClose} aria-label={tt('Kapat')} className="h-8 w-8 rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 text-neutral-400 hover:text-neutral-50">
-            ×
-          </button>
+          <ModalClose onClick={onClose} />
         </div>
 
         {events.length > 0 ? (
@@ -1924,9 +1970,9 @@ function DayPanel({
                       onClick={() => run(() => onRemove(ev))}
                       title={tt('Bu günden kaldır')}
                       aria-label={tt('Bu günden kaldır')}
-                      className="h-9 w-9 shrink-0 rounded-lg border border-neutral-800 text-neutral-500 hover:text-rose-400 hover:border-rose-500/50 transition disabled:opacity-50"
+                      className="h-9 w-9 shrink-0 flex items-center justify-center rounded-lg border border-neutral-800 text-neutral-500 hover:text-rose-400 hover:border-rose-500/50 transition disabled:opacity-50"
                     >
-                      ×
+                      <Icon name="trash" className="h-4 w-4" />
                     </button>
                   )}
                 </div>
@@ -2010,10 +2056,11 @@ function DayPanel({
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-neutral-100 truncate">{look.title(picked)}</p>
-                <p className="text-xs text-neutral-500">{tt('Bu gün hangi bölümleri izledin? ✓ olanları daha önce de izlemişsin, yine eklenebilir.')}</p>
+                <p className="text-xs text-neutral-500">{tt('Bu gün hangi bölümleri izledin? Yeşil tikli olanları daha önce de izlemişsin, yine eklenebilir.')}</p>
               </div>
-              <button onClick={() => setPicked(null)} className="text-xs text-neutral-500 hover:text-neutral-100">
-                {tt('‹ Geri')}
+              <button onClick={() => setPicked(null)} className="inline-flex items-center gap-0.5 text-xs text-neutral-500 hover:text-neutral-100">
+                <Icon name="chevronLeft" className="h-3.5 w-3.5" />
+                {tt('Geri')}
               </button>
             </div>
 
@@ -2066,7 +2113,7 @@ function DayPanel({
                         <span className="text-neutral-200 truncate flex-1">{e.name}</span>
                         {future && <span className="text-[10px] text-neutral-500 shrink-0">{tt('henüz çıkmamıştı')}</span>}
                         {(() => {
-                          const ds = (watched[picked!.id]?.[k] ?? []).slice().sort()
+                          const ds = sortDates(watched[picked!.id]?.[k] ?? [])
                           if (ds.length === 0) return null
                           const today0 = ds.includes(date)
                           return (
@@ -2109,7 +2156,9 @@ function DayPanel({
                   run(async () => {
                     const eps = [...chosen].map((k) => k.split('-').map(Number) as [number, number])
                     // Diziyi bitirdiysen izleme tarihi "ilk izlediğin bölümün günü → bu gün" aralığı olur.
-                    const firstSeen = Object.values(watched[picked.id] ?? {}).flat().filter(Boolean).sort()[0]
+                    // v1.28: sadece tam günler sayılır; "2019" ya da "?" ile "2019/2026-12-12" gibi geçersiz
+                    // aralık kuruluyordu. Tam gün yoksa aralık kurulmaz, sadece bu gün yazılır.
+                    const firstSeen = Object.values(watched[picked.id] ?? {}).flat().filter((d) => d && isFullDate(d)).sort()[0]
                     await onAdd(picked, {
                       episodes: eps,
                       addDate: finished,

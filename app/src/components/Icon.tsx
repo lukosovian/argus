@@ -61,6 +61,18 @@ export type IconName =
   | 'link'
   | 'camera'
   | 'target'
+  | 'chevronLeft'
+  | 'chevronRight'
+  | 'chevronUp'
+  | 'chevronDown'
+  | 'download'
+  | 'trash'
+  | 'lock'
+  | 'unlock'
+  | 'more'
+  | 'refresh'
+  | 'arrowUp'
+  | 'arrowDown'
 
 // Her ikon: dolgulu parçalar (d) ve istenirse "oyuk" parçalar (cut: arka plana göre boşluk — evenodd ile)
 const PATHS: Partial<Record<IconName, string>> = {
@@ -217,6 +229,19 @@ const COMPLEX: Partial<Record<IconName, Complex>> = {
     line: 'M4.8 11.2V9.6A3.6 3.6 0 0 1 8.4 6H17M19.2 12.8v1.6a3.6 3.6 0 0 1-3.6 3.6H7',
     lw: 2.4,
   },
+  // v1.28: emoji/yazı karakteri oklar ve simgeler yerine (‹ › ▴ ▾ ↓ ⋯ ↻ …)
+  chevronLeft: { line: 'M14.8 5.5L8.3 12l6.5 6.5', lw: 2.8 },
+  chevronRight: { line: 'M9.2 5.5l6.5 6.5-6.5 6.5', lw: 2.8 },
+  chevronUp: { line: 'M5.5 14.8L12 8.3l6.5 6.5', lw: 2.8 },
+  chevronDown: { line: 'M5.5 9.2l6.5 6.5 6.5-6.5', lw: 2.8 },
+  download: { d: ['M10.6 3.6c0-.77.63-1.4 1.4-1.4s1.4.63 1.4 1.4v7.6l2.3-2.3a1.4 1.4 0 0 1 2 1.98l-4.7 4.7a1.4 1.4 0 0 1-2 0l-4.7-4.7a1.4 1.4 0 0 1 2-1.98l2.3 2.3z', 'M3.6 15.2c.77 0 1.4.63 1.4 1.4v1.9c0 .28.22.5.5.5h13c.28 0 .5-.22.5-.5v-1.9a1.4 1.4 0 0 1 2.8 0v1.9c0 1.82-1.48 3.3-3.3 3.3h-13a3.3 3.3 0 0 1-3.3-3.3v-1.9c0-.77.63-1.4 1.4-1.4z'] },
+  trash: { d: ['M9.4 2.8h5.2c.66 0 1.2.54 1.2 1.2v.9h3.7a1.1 1.1 0 0 1 0 2.2H4.5a1.1 1.1 0 0 1 0-2.2h3.7V4c0-.66.54-1.2 1.2-1.2z', 'M5.6 8.6h12.8l-.8 10.6c-.1 1.25-1.14 2.2-2.4 2.2H8.8c-1.26 0-2.3-.95-2.4-2.2z'], cut: 'M10 11.6v6M14 11.6v6', cw: 1.6 },
+  lock: { d: ['M6.5 10.2h11c1.1 0 2 .9 2 2v7.3c0 1.1-.9 2-2 2h-11c-1.1 0-2-.9-2-2v-7.3c0-1.1.9-2 2-2z'], line: 'M8 10.4V7.6a4 4 0 0 1 8 0v2.8', lw: 2.4, cut: 'M12 14.6v2.4', cw: 2 },
+  unlock: { d: ['M6.5 10.2h11c1.1 0 2 .9 2 2v7.3c0 1.1-.9 2-2 2h-11c-1.1 0-2-.9-2-2v-7.3c0-1.1.9-2 2-2z'], line: 'M8 10.4V7.6a4 4 0 0 1 7.8-1.3', lw: 2.4, cut: 'M12 14.6v2.4', cw: 2 },
+  more: { d: ['M5.5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z', 'M12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z', 'M18.5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z'] },
+  refresh: { d: ['M17.2 2.9l3.4 3.6-4.6 1.2z'], line: 'M19.4 12a7.4 7.4 0 1 1-2.4-5.45', lw: 2.5 },
+  arrowUp: { d: ['M12 3.2l6.2 6.6h-4.3v10.6a1.9 1.9 0 0 1-3.8 0V9.8H5.8z'] },
+  arrowDown: { d: ['M12 20.8l6.2-6.6h-4.3V3.6a1.9 1.9 0 0 0-3.8 0v10.6H5.8z'] },
 }
 
 export default function Icon({ name, className = 'h-4 w-4', style, title }: { name: IconName; className?: string; style?: CSSProperties; title?: string }) {

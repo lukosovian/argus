@@ -6,6 +6,7 @@ import { useToast } from '../hooks/useToast'
 import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 import Select from './Select'
 import { useEscape } from '../hooks/useEscape'
+import ModalClose from './ModalClose'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { tt } from '../lib/i18n'
 
@@ -171,9 +172,7 @@ export default function SymbolEditor({
   return createPortal(
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={heading} className="fixed inset-0 z-[70] bg-black/80 overflow-y-auto py-8 px-4" onClick={onClose}>
       <div className="relative w-full max-w-2xl mx-auto bg-neutral-900 rounded-2xl border border-neutral-800 p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onClose} aria-label={tt('Kapat')} className="absolute top-4 right-4 h-9 w-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-lg">
-          ×
-        </button>
+        <ModalClose onClick={onClose} className="absolute top-4 right-4" />
         <h2 className="text-xl font-bold text-neutral-50 pr-10">{heading}</h2>
         {subheading && <p className="text-sm text-neutral-500 mt-0.5">{subheading}</p>}
 

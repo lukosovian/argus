@@ -216,7 +216,7 @@ export default function PersonModal({
       </div>
       {preview && (
         <div onClick={(e) => e.stopPropagation()}>
-          <TmdbPreviewModal boardId={boardId} card={preview} onClose={() => setPreview(null)} onAdded={() => setAdded((s) => new Set(s).add(`${preview.mediaType}:${preview.tmdbId}`))} />
+          <TmdbPreviewModal boardId={boardId} card={preview} onClose={() => setPreview(null)} onAdded={() => setAdded((s) => new Set(s).add(`${preview.mediaType}:${preview.tmdbId}`))} onOpenRow={onOpenRow} />
         </div>
       )}
     </div>,

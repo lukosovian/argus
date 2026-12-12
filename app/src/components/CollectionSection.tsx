@@ -4,6 +4,8 @@ import { notifyDataChanged } from '../lib/dataEvents'
 import { useToast } from '../hooks/useToast'
 import SectionTitle from './SectionTitle'
 import TmdbPreviewModal from './TmdbPreviewModal'
+import ScrollRow from './ScrollRow'
+import Icon from './Icon'
 import { isoDate, tt } from '../lib/i18n'
 
 // Detay penceresinde "Seri" — kullanıcı film serilerini (Harry Potter 1–8 gibi) takip etmek istedi:
@@ -84,7 +86,7 @@ export default function CollectionSection({
           {!next.inArchive && !added.has(next.tmdbId) && <span className="text-neutral-500">{' '}{tt('— arşivinde yok')}</span>}
         </p>
       )}
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <ScrollRow>
         {parts.map((p, i) => {
           const isThis = isCurrent(p)
           const inArch = p.inArchive || added.has(p.tmdbId)
@@ -97,7 +99,7 @@ export default function CollectionSection({
                 {p.poster && <img src={p.poster} alt={p.title} loading="lazy" className={`h-full w-full object-cover group-hover:scale-105 transition ${!p.released ? 'opacity-50' : ''}`} />}
                 <span className="absolute top-1.5 left-1.5 text-[10px] font-bold bg-black/70 text-neutral-100 rounded px-1.5 py-0.5">{i + 1}</span>
                 {p.watched ? (
-                  <span className="absolute bottom-1.5 left-1.5 text-[10px] font-semibold bg-emerald-500 text-white rounded px-1.5 py-0.5">{tt('✓ İzledin')}</span>
+                  <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-0.5 text-[10px] font-semibold bg-emerald-500 text-white rounded px-1.5 py-0.5"><Icon name="check" className="h-2.5 w-2.5" />{tt('İzledin')}</span>
                 ) : isThis ? (
                   <span className="absolute bottom-1.5 left-1.5 text-[10px] font-semibold bg-[#00c0fa] text-white rounded px-1.5 py-0.5">{tt('Bu film')}</span>
                 ) : p.status ? (
@@ -115,12 +117,12 @@ export default function CollectionSection({
                   {busy === p.tmdbId ? tt('Ekleniyor...') : tt('+ İzlenecek')}
                 </button>
               )}
-              {added.has(p.tmdbId) && <p className="text-[11px] text-emerald-400 mt-1">{tt('✓ Eklendi')}</p>}
+              {added.has(p.tmdbId) && <p className="inline-flex items-center gap-0.5 text-[11px] text-emerald-400 mt-1"><Icon name="check" className="h-3 w-3" />{tt('Eklendi')}</p>}
             </div>
           )
         })}
-      </div>
-      {preview && <TmdbPreviewModal boardId={boardId} card={preview} onClose={() => setPreview(null)} onAdded={() => setAdded((s) => new Set(s).add(preview.tmdbId))} />}
+      </ScrollRow>
+      {preview && <TmdbPreviewModal boardId={boardId} card={preview} onClose={() => setPreview(null)} onAdded={() => setAdded((s) => new Set(s).add(preview.tmdbId))} onOpenRow={onOpenRow} />}
     </section>
   )
 }

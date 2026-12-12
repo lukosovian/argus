@@ -17,6 +17,9 @@ import { isUpcoming } from '../components/bilet/seans'
 import YaklasanSeans from '../components/bilet/YaklasanSeans'
 import SinemaYilin from '../components/bilet/SinemaYilin'
 import BiletWallet from '../components/bilet/BiletWallet'
+import LoadError from '../components/LoadError'
+import PageSkeleton from '../components/Skeleton'
+import { CHIP_ON, CHIP_OFF } from '../lib/theme'
 
 // Koleksiyon › Biletlerim (v1.23.11): sinemada izlediklerinin koleksiyonluk biletleri, yıllara göre bir albüm gibi.
 // Bilete tıklayınca büyür ve çevrilebilir (TicketViewer). Bilet, yapımın detayındaki "Sinemada izledim"den ya da
@@ -47,7 +50,8 @@ export default function Biletlerim() {
   const { rows } = useRows(settings.boardId ?? undefined)
   const { data, error, reload } = useBiletler()
   const { confirm, notify } = useToast()
-  const [view, setView] = useState<{ index: number; origin: DOMRect | null } | null>(null)
+  // scope 'filtered': duvardan süzgeç açıkken açıldı — ← → sadece süzülen biletlerde gezer (v1.28)
+  const [view, setView] = useState<{ index: number; origin: DOMRect | null; scope?: 'filtered' } | null>(null)
   const [form, setForm] = useState<{ id?: string; b?: BiletItem } | null>(null)
   const [detail, setDetail] = useState<Row | null>(null)
 
@@ -135,16 +139,14 @@ export default function Biletlerim() {
     }
   }
 
-  if (error && !data)
-    return (
-      <div className="py-16 text-center">
-        <p className="text-neutral-200">{tt('Biletler açılamadı')}</p>
-        <p className="mt-2 text-sm text-neutral-500">{tt('ARGUS yeni güncellendiyse sunucusu eski kalmış olabilir: ARGUS\'u kapatıp yeniden açmayı dene.')}</p>
-        <button onClick={reload} className="mt-4 rounded-lg border border-neutral-700 px-4 py-2 text-sm text-neutral-200">
-          {tt('Tekrar dene')}
-        </button>
-      </div>
-    )
+  // Görüntüleyicinin gezdiği liste: süzgeç açıkken duvardan açıldıysa duvarın sırasıyla süzülenler
+  const viewItems = view?.scope === 'filtered' ? filtered : list
+  const openFromWall = (b: (typeof list)[number], el: HTMLElement) =>
+    setView(filtering ? { index: filtered.indexOf(b), origin: el.getBoundingClientRect(), scope: 'filtered' } : { index: list.indexOf(b), origin: el.getBoundingClientRect() })
+
+  if (error && !data) return <LoadError onRetry={reload} message={tt('Biletler açılamadı. ARGUS yeni güncellendiyse kapatıp yeniden açmayı dene.')} />
+  // v1.28 (H7): yüklenirken "0 bilet" / "Henüz bilet yok" gösteriyordu; artık silik taslak
+  if (!data) return <PageSkeleton kind="posters" />
 
   return (
     <div className="space-y-10">
@@ -218,7 +220,7 @@ export default function Biletlerim() {
                     setQ('')
                     setPick({ cinema: null, person: null, format: null })
                   }}
-                  className="rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-300 hover:text-white"
+                  className="rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-300 hover:text-neutral-50"
                 >
                   {tt('Süzgeci temizle')}
                 </button>
@@ -234,7 +236,7 @@ export default function Biletlerim() {
                     key={v}
                     onClick={() => setPick((p) => ({ ...p, [kind]: p[kind] === v ? null : v }))}
                     aria-pressed={pick[kind] === v}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${pick[kind] === v ? 'border-amber-300/70 bg-amber-300/15 text-amber-100' : 'border-neutral-800 text-neutral-400 hover:text-neutral-100'}`}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs transition ${pick[kind] === v ? CHIP_ON : CHIP_OFF}`}
                   >
                     {v}
                   </button>
@@ -298,7 +300,7 @@ export default function Biletlerim() {
                   return (
                     <button
                       key={b.id}
-                      onClick={(e) => setView({ index: list.indexOf(b), origin: (e.currentTarget.firstElementChild as HTMLElement).getBoundingClientRect() })}
+                      onClick={(e) => openFromWall(b, e.currentTarget.firstElementChild as HTMLElement)}
                       className="group flex flex-col items-start text-left"
                       title={b.title}
                     >
@@ -324,12 +326,12 @@ export default function Biletlerim() {
         </div>
       )}
 
-      {view && (
+      {view && viewItems.length > 0 && (
         <TicketViewer
-          items={list}
-          index={view.index}
+          items={viewItems}
+          index={Math.min(Math.max(0, view.index), viewItems.length - 1)}
           origin={view.origin}
-          onIndex={(i) => setView({ index: i, origin: null })}
+          onIndex={(i) => setView({ index: i, origin: null, scope: view.scope })}
           onClose={() => setView(null)}
           onEdit={(b) => {
             setView(null)

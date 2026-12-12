@@ -20,6 +20,9 @@ import DateField from '../components/DateField'
 import { fmtDate, tt, ttx } from '../lib/i18n'
 import EmptyState from '../components/EmptyState'
 import PageSkeleton from '../components/Skeleton'
+import LoadError from '../components/LoadError'
+import ModalClose from '../components/ModalClose'
+import { CHIP_OFF, CHIP_ON } from '../lib/theme'
 import { drawAndDownload, drawOrderList } from '../lib/canvasShare'
 
 // Evrenler — kullanıcı "VisionQuest'i anlamak için önce şunları izle dedi, madem öyle Marvel'ı baştan izleyeyim;
@@ -162,9 +165,7 @@ function PlaceModal({
                 {kindLabel(item)} · {item.date ? fmtRelease(item.date) : tt('tarih yok')}
               </p>
             </div>
-            <button onClick={onClose} aria-label={tt('Kapat')} className="h-9 w-9 shrink-0 rounded-full text-neutral-400 hover:text-neutral-50 hover:bg-neutral-800 text-xl">
-              ×
-            </button>
+            <ModalClose onClick={onClose} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => onPlace('date')} className={`${ACCENT_BTN} text-xs rounded-lg px-3 py-2`} style={accentBtn(color)}>
@@ -184,7 +185,7 @@ function PlaceModal({
         <div className="flex-1 overflow-y-auto p-2">
           {!q.trim() && (
             <button onClick={() => onPlace('^')} className={`${row} ${current === '^' ? 'bg-neutral-800/70' : ''}`}>
-              <span className="w-9 text-center text-[11px] text-neutral-500">↑</span>
+              <span className="w-9 flex justify-center text-neutral-500"><Icon name="arrowUp" className="h-3.5 w-3.5" /></span>
               <span className="text-sm text-neutral-200">{tt('En başa koy')}</span>
             </button>
           )}
@@ -241,7 +242,18 @@ export default function Evrenler() {
   }
 
   if (!boardId) return <p className="text-center text-neutral-500 py-20">{tt('Önce bir arşiv seç (Ayarlar → Ana Sayfa).')}</p>
-  if (error && !data) return <p className="text-center text-rose-400 py-20">{error}</p>
+  // v1.28: hata ekranında "Tekrar dene"
+  if (error && !data)
+    return (
+      <LoadError
+        className="py-20"
+        message={error}
+        onRetry={() => {
+          setError(null)
+          load()
+        }}
+      />
+    )
   if (!data || !board) return <PageSkeleton kind="posters" />
 
   const current = id ? data.universes.find((u) => u.id === id) : null
@@ -651,6 +663,9 @@ function UniverseView({
   const [formTarget, setFormTarget] = useState('')
   const [tourMenu, setTourMenu] = useState(false)
   const tourBtn = useRef<HTMLButtonElement>(null)
+  // v1.28: araç çubuğundaki az kullanılan düğmeler (paylaş, indir, ad ve renk) "⋯" menüsünde — dar ekranda yığılıyordu
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreBtn = useRef<HTMLButtonElement>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
   const numbers = new Map(ordered.map((i, n) => [i.key, n + 1]))
 
@@ -848,9 +863,10 @@ function UniverseView({
   }
 
   const nextAction = (it: EvrenItem) => {
-    if (it.type === 'movie') return { label: tt('✓ İzledim'), run: () => mark(it, todayIso()) }
-    if (!it.rowId) return { label: tt('+ Arşive ekle'), run: () => addToArchive(it, true) }
-    return { label: tt('Bölümleri aç'), run: () => open(it) }
+    // v1.28: ✓ / + yazı karakterleri yerine dolgulu ikon
+    if (it.type === 'movie') return { icon: 'check' as const, label: tt('İzledim'), run: () => mark(it, todayIso()) }
+    if (!it.rowId) return { icon: 'plus' as const, label: tt('Arşive ekle'), run: () => addToArchive(it, true) }
+    return { icon: 'tv' as const, label: tt('Bölümleri aç'), run: () => open(it) }
   }
 
   return (
@@ -863,7 +879,7 @@ function UniverseView({
             <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse at 0% 0%, ${u.color}30, transparent 55%)` }} />
           </div>
         )}
-        <Link to="/evrenler" className="text-sm text-neutral-400 hover:text-neutral-100">{tt('← Evrenler')}</Link>
+        <Link to="/evrenler" className="relative inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-100"><Icon name="chevronLeft" className="h-4 w-4" />{tt('Evrenler')}</Link>
         {u.short && <p className="relative text-sm font-black tracking-widest mt-3" style={{ color: u.color }}>{u.short}</p>}
         <h1 className="relative text-3xl sm:text-5xl font-black text-neutral-50 tracking-tight">{u.name}</h1>
 
@@ -964,7 +980,7 @@ function UniverseView({
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {quickTargets.map((q) => (
-                  <button key={q.label} onClick={() => setFormTarget(q.date)} className={`text-[11px] rounded-full px-2.5 py-1 border transition ${formTarget === q.date ? 'text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`} style={formTarget === q.date ? { borderColor: u.color, background: `${u.color}33` } : undefined}>
+                  <button key={q.label} onClick={() => setFormTarget(q.date)} className={`text-[11px] rounded-full px-2.5 py-1 transition ${formTarget === q.date ? CHIP_ON : CHIP_OFF}`}>
                     {q.label}
                   </button>
                 ))}
@@ -996,8 +1012,15 @@ function UniverseView({
             <button onClick={() => setSkip(next, true)} className="text-sm rounded-lg px-3 py-2 border border-neutral-700 text-neutral-300 hover:text-neutral-50 hover:border-neutral-500 shrink-0" title={tt('İzlemeden geç, sayılmasın')}>
               {tt('Atla')}
             </button>
-            <button disabled={busy === next.key} onClick={nextAction(next).run} className={`${ACCENT_BTN} rounded-lg px-3 py-2 text-sm shrink-0`} style={accentBtn(u.color)}>
-              {busy === next.key ? '…' : nextAction(next).label}
+            <button disabled={busy === next.key} onClick={nextAction(next).run} className={`${ACCENT_BTN} inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm shrink-0`} style={accentBtn(u.color)}>
+              {busy === next.key ? (
+                '…'
+              ) : (
+                <>
+                  <Icon name={nextAction(next).icon} className="h-4 w-4" />
+                  {nextAction(next).label}
+                </>
+              )}
             </button>
           </div>
         )}
@@ -1021,8 +1044,8 @@ function UniverseView({
         {extraCount > 0 && !subset && (
           <button
             onClick={() => onPrefs({ ek: !showExtra })}
-            className={`text-sm rounded-lg px-3 py-1.5 border transition ${showExtra ? 'text-neutral-50' : 'border-neutral-800 text-neutral-400 hover:text-neutral-100'}`}
-            style={showExtra ? { borderColor: u.color, background: `${u.color}22` } : undefined}
+            aria-pressed={showExtra}
+            className={`text-sm rounded-lg px-3 py-1.5 transition ${showExtra ? CHIP_ON : CHIP_OFF}`}
             title={tt('Ana hikâyeye şart olmayan yapımlar (ör. Netflix dizileri, kısa animasyonlar)')}
           >
             {tt('Yan yapımlar ({0})', extraCount)}
@@ -1034,37 +1057,85 @@ function UniverseView({
           </button>
         )}
         <span className="flex-1" />
-        {shareList.length > 0 && (
-          <>
-            <button onClick={() => void copyOrder()} className="text-sm rounded-lg px-3 py-1.5 border border-neutral-800 text-neutral-300 hover:text-neutral-50 hover:border-neutral-600 transition" title={tt('İzleme sırasını numaralı bir liste olarak panoya kopyala')}>
-              {tt('Sırayı paylaş')}
-            </button>
-            <button onClick={() => void downloadOrder()} disabled={orderBusy} className="text-sm rounded-lg px-3 py-1.5 border border-neutral-800 text-neutral-300 hover:text-neutral-50 hover:border-neutral-600 transition disabled:opacity-60">
-              {orderBusy ? tt('Hazırlanıyor...') : tt('Görsel olarak indir')}
-            </button>
-          </>
-        )}
         {u.builtin ? (
           <button onClick={onCopy} className="text-sm rounded-lg px-3 py-1.5 border border-neutral-800 text-neutral-300 hover:text-neutral-50 hover:border-neutral-600 transition" title={tt('Bu evrenin bir kopyasını oluştur, yapım ekle çıkar, sırasını değiştir')}>
             {tt('Kopyala ve düzenle')}
           </button>
         ) : (
           <>
-            <button onClick={() => onEdit('content')} className={`${ACCENT_BTN} text-sm rounded-lg px-3 py-1.5`} style={accentBtn(u.color)}>
-              {tt('+ Yapım ekle / sırala')}
-            </button>
-            <button onClick={() => onEdit('settings')} className="text-sm rounded-lg px-3 py-1.5 border border-neutral-800 text-neutral-300 hover:text-neutral-50 hover:border-neutral-600 transition">
-              {tt('Ad ve renk')}
+            <button onClick={() => onEdit('content')} className={`${ACCENT_BTN} inline-flex items-center gap-1 text-sm rounded-lg px-3 py-1.5`} style={accentBtn(u.color)}>
+              <Icon name="plus" className="h-4 w-4" />
+              {tt('Yapım ekle / sırala')}
             </button>
           </>
+        )}
+        {(shareList.length > 0 || !u.builtin) && (
+          <button
+            ref={moreBtn}
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-label={tt('Diğer işlemler')}
+            title={tt('Diğer işlemler')}
+            aria-expanded={moreOpen}
+            className="h-8 w-9 inline-flex items-center justify-center rounded-lg border border-neutral-800 text-neutral-300 hover:text-neutral-50 hover:border-neutral-600 transition"
+          >
+            <Icon name="more" className="h-4 w-4" />
+          </button>
+        )}
+        {moreOpen && (
+          <AnchoredMenu anchorRef={moreBtn} align="right" width={240} onClose={() => setMoreOpen(false)}>
+            <div role="menu" className="bg-neutral-900 border border-neutral-700 rounded-xl shadow-xl p-1.5 space-y-0.5">
+              {shareList.length > 0 && (
+                <>
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      void copyOrder()
+                    }}
+                    title={tt('İzleme sırasını numaralı bir liste olarak panoya kopyala')}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 transition"
+                  >
+                    <Icon name="share" className="h-4 w-4 text-neutral-400" />
+                    {tt('Sırayı paylaş')}
+                  </button>
+                  <button
+                    role="menuitem"
+                    disabled={orderBusy}
+                    onClick={() => {
+                      setMoreOpen(false)
+                      void downloadOrder()
+                    }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 transition disabled:opacity-60"
+                  >
+                    <Icon name="download" className="h-4 w-4 text-neutral-400" />
+                    {orderBusy ? tt('Hazırlanıyor...') : tt('Görsel olarak indir')}
+                  </button>
+                </>
+              )}
+              {!u.builtin && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false)
+                    onEdit('settings')
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-neutral-200 hover:bg-neutral-800 transition"
+                >
+                  <Icon name="pencil" className="h-4 w-4 text-neutral-400" />
+                  {tt('Ad ve renk')}
+                </button>
+              )}
+            </div>
+          </AnchoredMenu>
         )}
       </div>
 
       {!ordered.length && (
         <EmptyState art="evren" title={tt('Bu evrende henüz yapım yok.')}>
           {!u.builtin && (
-            <button onClick={() => onEdit('content')} className={`${ACCENT_BTN} rounded-lg px-4 py-2 text-sm`} style={accentBtn(u.color)}>
-              {tt('+ Yapım ekle')}
+            <button onClick={() => onEdit('content')} className={`${ACCENT_BTN} inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm`} style={accentBtn(u.color)}>
+              <Icon name="plus" className="h-4 w-4" />
+              {tt('Yapım ekle')}
             </button>
           )}
         </EmptyState>
@@ -1302,21 +1373,27 @@ function Card({
         </button>
         <span className="absolute top-1.5 left-1.5 text-[10px] font-bold bg-black/75 text-neutral-100 rounded px-1.5 py-0.5 pointer-events-none">{n}</span>
         {done && (
-          <span className="absolute top-1.5 right-1.5 h-5 w-5 rounded-full flex items-center justify-center text-[11px] font-bold pointer-events-none shadow" style={accentBtn(color)}>
-            ✓
+          <span className="absolute top-1.5 right-1.5 h-5 w-5 rounded-full flex items-center justify-center pointer-events-none shadow" style={accentBtn(color)}>
+            <Icon name="check" className="h-3 w-3" />
           </span>
         )}
         {it.extra && !done && <span className="absolute top-1.5 right-1.5 text-[9px] font-semibold bg-black/75 text-neutral-300 rounded px-1 py-0.5 pointer-events-none">{tt('yan')}</span>}
         {/* Kullanıcı "hikâyeye katkısı olmayanların yanına bir işaret koysak" dedi */}
-        {it.optional && !done && (
-          <span
-            title={tt('Ana hikâyeye katkısı yok: atlarsan bir şey kaçırmazsın')}
-            className="absolute bottom-1.5 right-1.5 text-[9px] font-semibold bg-black/75 text-amber-300 rounded px-1 py-0.5"
-          >
-            {tt('atlanabilir')}
-          </span>
+        {/* v1.28: telefonda dar kartta "Sıradaki" ile "atlanabilir" üst üste biniyordu — ikisi aynı satırda, sığmazsa
+            "atlanabilir" bir üst satıra geçer */}
+        {((it.optional && !done) || isNext) && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 flex flex-wrap-reverse items-end justify-between gap-1">
+            {isNext && <span className="text-[10px] font-bold rounded px-1.5 py-0.5" style={accentBtn(color)}>{tt('Sıradaki')}</span>}
+            {it.optional && !done && (
+              <span
+                title={tt('Ana hikâyeye katkısı yok: atlarsan bir şey kaçırmazsın')}
+                className="pointer-events-auto ml-auto text-[9px] font-semibold bg-black/75 text-amber-300 rounded px-1 py-0.5"
+              >
+                {tt('atlanabilir')}
+              </span>
+            )}
+          </div>
         )}
-        {isNext && <span className="absolute bottom-1.5 left-1.5 text-[10px] font-bold rounded px-1.5 py-0.5 pointer-events-none" style={accentBtn(color)}>{tt('Sıradaki')}</span>}
       </div>
       {epPart && (
         <div className="mt-1 h-1 rounded-full bg-neutral-800 overflow-hidden">
@@ -1356,31 +1433,31 @@ function Card({
         ) : it.type === 'movie' && it.released ? (
           <>
             <button disabled={busy} onClick={(e) => onMovie(e.currentTarget)} className={`${btn} ${done ? '' : idle}`} style={done ? doneStyle : undefined} title={done ? tt('İzleme tarihleri, tekrar izledim') : tt('Bugün izledim olarak işaretle')}>
-              {busy ? '…' : done ? `✓ ${lastInTour ? fmtWatch(lastInTour) : tt('İzledin')}` : tt('✓ İzledim')}
+              {busy ? '…' : <CheckLabel text={done ? (lastInTour ? fmtWatch(lastInTour) : tt('İzledin')) : tt('İzledim')} />}
             </button>
             {!done && (
               <button onClick={(e) => onMenu(e.currentTarget)} className={arrow} title={tt('Başka bir tarih seç')}>
-                ▾
+                <Icon name="caret" className="h-3 w-3" />
               </button>
             )}
           </>
         ) : !it.rowId ? (
           <>
             <button disabled={busy} onClick={onAdd} className={`${btn} ${idle}`} title={tt('İzlenecek olarak arşivine ekle')}>
-              {busy ? '…' : tt('+ Arşive ekle')}
+              {busy ? '…' : <CheckLabel icon="plus" text={tt('Arşive ekle')} />}
             </button>
             <button onClick={(e) => onMenu(e.currentTarget)} className={arrow} title={tt('Eskiden izlediysen')}>
-              ▾
+              <Icon name="caret" className="h-3 w-3" />
             </button>
           </>
         ) : (
           <>
             <button onClick={onOpen} className={`${btn} ${done ? '' : idle}`} style={done ? doneStyle : undefined} title={tt('Bölümleri tek tek işaretle')}>
-              {done ? `✓ ${lastInTour ? fmtWatch(lastInTour) : tt('İzledin')}` : epPart ? tt('{0}/{1} bölüm', epPart.seen ?? 0, epPart.total ?? 0) : tt('Bölümler')}
+              {done ? <CheckLabel text={lastInTour ? fmtWatch(lastInTour) : tt('İzledin')} /> : epPart ? tt('{0}/{1} bölüm', epPart.seen ?? 0, epPart.total ?? 0) : tt('Bölümler')}
             </button>
             {!done && (
               <button onClick={(e) => onMenu(e.currentTarget)} className={arrow} title={tt('Atla, bunu izlemeden önce')}>
-                ▾
+                <Icon name="caret" className="h-3 w-3" />
               </button>
             )}
           </>
@@ -1443,8 +1520,8 @@ function MarkMenu({
                   {tur && w !== '?' && endOf(w) >= tur && <span className="text-[10px] ml-1.5" style={{ color }}>{tt('bu tur')}</span>}
                 </span>
                 {!w.includes('/') && (
-                  <button onClick={() => onMark(w, true)} className="text-xs text-neutral-500 hover:text-rose-400 px-1" title={tt('Bu izlemeyi kaldır')}>
-                    ✕
+                  <button onClick={() => onMark(w, true)} className="text-neutral-500 hover:text-rose-400 px-1" title={tt('Bu izlemeyi kaldır')} aria-label={tt('Bu izlemeyi kaldır')}>
+                    <Icon name="close" className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
@@ -1569,8 +1646,9 @@ function PrereqModal({
           </p>
         </div>
         {it.watched ? (
-          <span className="text-[11px] shrink-0 rounded-full px-2 py-0.5" style={{ background: `${u.color}26`, color: '#e5e5e5' }}>
-            {tt('✓ izledin')} {it.watches.length ? `· ${fmtWatch(it.watches[it.watches.length - 1])}` : ''}
+          <span className="inline-flex items-center gap-1 text-[11px] shrink-0 rounded-full px-2 py-0.5 text-neutral-200" style={{ background: `${u.color}26` }}>
+            <Icon name="check" className="h-3 w-3" />
+            {tt('izledin')} {it.watches.length ? `· ${fmtWatch(it.watches[it.watches.length - 1])}` : ''}
           </span>
         ) : (
           <span className="text-[11px] text-neutral-500 shrink-0">{it.minutes ? hoursText(it.minutes) : ''}</span>
@@ -1587,7 +1665,7 @@ function PrereqModal({
             <p className="text-xs font-black tracking-widest" style={{ color: u.color }}>{u.short || u.name}</p>
             <h2 className="text-xl font-bold text-neutral-50 truncate">{t ? tt('{0} izlemeden önce', t.archiveTitle || t.title) : tt('Bunu izlemeden önce')}</h2>
           </div>
-          <button onClick={onClose} className="text-neutral-500 hover:text-neutral-100 text-xl px-2">✕</button>
+          <ModalClose onClick={onClose} />
         </div>
 
         {!t ? (
@@ -1609,7 +1687,7 @@ function PrereqModal({
         ) : (
           <>
             <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
-              <button onClick={() => setTarget(null)} className="text-xs text-neutral-500 hover:text-neutral-200">{tt('← Başka bir yapım seç')}</button>
+              <button onClick={() => setTarget(null)} className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-200"><Icon name="chevronLeft" className="h-3.5 w-3.5" />{tt('Başka bir yapım seç')}</button>
               {!allNeed.length && <p className="text-sm text-neutral-400">{tt('Bunun için önceden izlenmesi gereken bir şey yok, doğrudan başlayabilirsin.')}</p>}
               {groups.filter((g) => g.keys.length).map((g) => (
                 <section key={g.lv}>
@@ -1686,7 +1764,7 @@ function BulkAddModal({ items, color, onClose, onAdd }: { items: EvrenItem[]; co
         <div className="p-5 pb-3 space-y-2 border-b border-neutral-800">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-neutral-50">{tt('Arşivinde olmayanları ekle')}</h2>
-            <button onClick={onClose} className="text-neutral-500 hover:text-neutral-100 text-xl px-2">✕</button>
+            <ModalClose onClick={onClose} />
           </div>
           <p className="text-sm text-neutral-400">{tt('Daha önce izleyip arşivine yazmadıkların varsa "Eskiden izledim" de. Onlar İzlendi olarak eklenir, takvimde bugüne düşmez ve tura sayılmaz. Gerisi İzlenecek olur.')}</p>
           <div className="flex gap-2 text-xs">
@@ -1824,7 +1902,7 @@ function UniverseEditor({
           <div className="p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold text-neutral-50">{isNew ? tt('Yeni evren') : tt('Evren ayarları')}</h2>
-              <button onClick={onClose} className="text-neutral-500 hover:text-neutral-100 text-xl px-2">✕</button>
+              <ModalClose onClick={onClose} />
             </div>
             <div className="rounded-2xl border border-neutral-800 p-4" style={{ background: `linear-gradient(135deg, ${color}55, #0a0a0a 75%)` }}>
               <p className="text-xl font-black text-neutral-50 truncate">{name.trim() || tt('Evrenin adı')}</p>
@@ -1858,7 +1936,7 @@ function UniverseEditor({
             <p className="text-xs font-black tracking-widest" style={{ color }}>{name}</p>
             <h2 className="text-xl font-bold text-neutral-50">{tt('Yapımlar')}</h2>
           </div>
-          <button onClick={onClose} className="text-neutral-500 hover:text-neutral-100 text-xl px-2">✕</button>
+          <ModalClose onClick={onClose} />
         </div>
         <div className="flex-1 min-h-0 grid md:grid-cols-[1fr_340px] gap-0 border-t border-neutral-800">
           <ContentSearch boardId={boardId} color={color} items={items} onAdd={(it) => setItems((l) => (l.some((x) => x.key === it.key) ? l : [...l, it]))} onRemove={(key) => setItems((l) => l.filter((x) => x.key !== key))} />
@@ -1946,7 +2024,7 @@ function ContentSearch({ boardId, color, items, onAdd, onRemove }: { boardId: st
                   </p>
                   <div className="mt-1.5 space-y-1">
                     <button onClick={() => toggle(c)} className={chip(added)} style={added ? accentBtn(color) : undefined}>
-                      {added ? tt('✓ Eklendi') : c.mediaType === 'tv' ? tt('+ Bütün dizi') : tt('+ Ekle')}
+                      <CheckLabel icon={added ? 'check' : 'plus'} text={added ? tt('Eklendi') : c.mediaType === 'tv' ? tt('Bütün dizi') : tt('Ekle')} />
                     </button>
                     {c.mediaType === 'tv' && (
                       <button onClick={() => pickSeasons(c)} className={chip(false)}>
@@ -2016,12 +2094,22 @@ function OrderList({ items, setItems, color }: { items: EvrenSaveItem[]; setItem
                 {it.season ? tt('{0}. Sezon', it.season) : it.type === 'tv' ? tt('Dizi') : tt('Film')} · {it.date ? it.date.slice(0, 4) : tt('tarih yok')}
               </p>
             </div>
-            <button onClick={() => move(i, -1)} disabled={i === 0} className="h-7 w-6 rounded-md text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-30" title={tt('Yukarı')}>↑</button>
-            <button onClick={() => move(i, 1)} disabled={i === items.length - 1} className="h-7 w-6 rounded-md text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-30" title={tt('Aşağı')}>↓</button>
-            <button onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))} className="h-7 w-6 rounded-md text-neutral-500 hover:bg-rose-500/10 hover:text-rose-400" title={tt('Çıkar')}>✕</button>
+            <button onClick={() => move(i, -1)} disabled={i === 0} className="h-7 w-6 inline-flex items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-30" title={tt('Yukarı')} aria-label={tt('Yukarı')}><Icon name="arrowUp" className="h-3.5 w-3.5" /></button>
+            <button onClick={() => move(i, 1)} disabled={i === items.length - 1} className="h-7 w-6 inline-flex items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-30" title={tt('Aşağı')} aria-label={tt('Aşağı')}><Icon name="arrowDown" className="h-3.5 w-3.5" /></button>
+            <button onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))} className="h-7 w-6 inline-flex items-center justify-center rounded-md text-neutral-500 hover:bg-rose-500/10 hover:text-rose-400" title={tt('Çıkar')} aria-label={tt('Çıkar')}><Icon name="close" className="h-3.5 w-3.5" /></button>
           </li>
         ))}
       </ol>
     </div>
+  )
+}
+
+// v1.28: düğme etiketlerindeki ✓ / + yazı karakterleri yerine küçük dolgulu ikon + yazı
+function CheckLabel({ text, icon = 'check' }: { text: string; icon?: 'check' | 'plus' }) {
+  return (
+    <span className="inline-flex max-w-full items-center justify-center gap-1">
+      <Icon name={icon} className="h-3 w-3 shrink-0" />
+      <span className="truncate">{text}</span>
+    </span>
   )
 }

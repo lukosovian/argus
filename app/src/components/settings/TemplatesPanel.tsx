@@ -23,6 +23,8 @@ import { PRIMARY_BUTTON, primaryButtonStyle } from '../../lib/theme'
 import HelpHint from '../HelpHint'
 import ToggleSwitch from '../ToggleSwitch'
 import Select from '../Select'
+import Checkbox from '../Checkbox'
+import Icon from '../Icon'
 import { tt, ttx } from '../../lib/i18n'
 import { LineSkeleton } from '../Skeleton'
 
@@ -180,6 +182,17 @@ function TemplateCard({
   const [phase, setPhase] = useState<Phase>('idle')
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const cancelFillRef = useRef(false)
+  // v1.28 (A11): arşiv oluştuktan sonra aktarım/TMDB doldurma hata verirse "Arşivi Oluştur"a yeniden basmak
+  // İKİNCİ bir arşiv açıyordu. Oluşan arşivin kimliği (ve o anki sütun eşlemesi) burada tutuluyor; tekrar
+  // denemede yeni arşiv açılmıyor, aynı arşive kaldığı yerden devam ediliyor.
+  const createdRef = useRef<{
+    boardId: string
+    props: PropertyDef[]
+    columnFor: Map<string, string>
+    titleId: string
+    rowsAdded: boolean
+  } | null>(null)
+  const [resumeName, setResumeName] = useState<string | null>(null)
 
   const titleProp = template.properties.find((p) => p.id === template.titlePropertyId) ?? template.properties[0]
   const restProps = template.properties.filter((p) => p.id !== titleProp?.id)
@@ -187,6 +200,8 @@ function TemplateCard({
   const mapTargets = [titleProp, ...chosenRest]
 
   function openFlow() {
+    createdRef.current = null
+    setResumeName(null)
     setName(template.name)
     setIncluded(Object.fromEntries(restProps.map((p) => [p.id, true])))
     setExtraColumns([])
@@ -283,11 +298,20 @@ function TemplateCard({
     setPhase('creating')
     setProgress(null)
     try {
+      let boardId: string
+      let finalProps: PropertyDef[]
+      let columnForClonedProp: Map<string, string>
+      let clonedTitleId: string
+      if (createdRef.current) {
+        // Önceki denemede arşiv açılmıştı — aynısına devam
+        ;({ boardId, props: finalProps, columnFor: columnForClonedProp, titleId: clonedTitleId } = createdRef.current)
+      } else {
       const originalProps = [titleProp, ...chosenRest]
       const { properties: clonedProps, idMap } = cloneProperties(originalProps)
       const clonedTitle = clonedProps[0]
+      clonedTitleId = clonedTitle.id
 
-      const columnForClonedProp = new Map<string, string>()
+      columnForClonedProp = new Map<string, string>()
       if (importEnabled) {
         for (const plan of csvPlans) {
           if (!plan.include || !plan.mapTo) continue
@@ -298,7 +322,7 @@ function TemplateCard({
 
       // Seçim/çoklu-seçim sütunlarına CSV'den gelen değerleri, klonlanmış (taze id'li) haliyle
       // birleştiriyoruz — parseCellValue'nun aşağıda bu etiketleri bulabilmesi için şart.
-      const finalProps = clonedProps.map((p) => {
+      finalProps = clonedProps.map((p) => {
         const header = columnForClonedProp.get(p.id)
         if (!header || (p.type !== 'select' && p.type !== 'multiselect')) return p
         return mergeOptionsFromValues(p, rawRows.map((r) => r[header] ?? ''))
@@ -309,7 +333,7 @@ function TemplateCard({
       const titleImgId =
         template.titleImagePropertyId && chosenIds.has(template.titleImagePropertyId) ? template.titleImagePropertyId : null
 
-      const boardId = await createBoard({
+      boardId = await createBoard({
         name: name.trim(),
         titlePropertyId: idMap.get(titleProp.id)!,
         coverPropertyId: coverId ? (idMap.get(coverId) ?? null) : null,
@@ -318,8 +342,11 @@ function TemplateCard({
         createdAt: Date.now(),
         updatedAt: Date.now(),
       })
+      createdRef.current = { boardId, props: finalProps, columnFor: columnForClonedProp, titleId: clonedTitleId, rowsAdded: false }
+      }
 
       if (importEnabled && rawRows.length > 0) {
+        if (!createdRef.current?.rowsAdded) {
         setPhase('importing')
         const uploadedPaths = new Map<string, string>()
         const rowsToInsert: Omit<Row, 'id'>[] = []
@@ -359,6 +386,8 @@ function TemplateCard({
           setProgress({ done: i + 1, total: rawRows.length })
         }
         await api.bulkAddRows(boardId, rowsToInsert)
+        if (createdRef.current) createdRef.current.rowsAdded = true
+        }
 
         if (autoFillEnabled && apiKeyInput.trim()) {
           if (apiKeyInput.trim() !== savedApiKey) await api.saveApiKey(apiKeyInput.trim())
@@ -368,7 +397,7 @@ function TemplateCard({
           let done = 0
           for (const row of freshRows) {
             if (cancelFillRef.current) break
-            const titleVal = row.values[clonedTitle.id]
+            const titleVal = row.values[clonedTitleId]
             if (typeof titleVal === 'string' && titleVal.trim()) {
               await api.fetchTmdb(boardId, row.id, []).catch(() => {})
             }
@@ -379,10 +408,16 @@ function TemplateCard({
       }
 
       await onCreated(boardId, name.trim())
+      createdRef.current = null
+      setResumeName(null)
       setOpen(false)
     } catch (err) {
       // Panel kapanmıyor — kullanıcı girdiklerini kaybetmeden hatayı görüp tekrar denesin.
-      notify(err instanceof Error ? err.message : tt('Arşiv oluşturulurken bir hata oluştu.'), 'danger')
+      const msg = err instanceof Error ? err.message : tt('Arşiv oluşturulurken bir hata oluştu.')
+      if (createdRef.current) {
+        setResumeName(name.trim())
+        notify(tt('Arşiv açıldı ama aktarım yarım kaldı ({0}). "Kaldığı yerden devam et" aynı arşive devam eder.', msg), 'danger')
+      } else notify(msg, 'danger')
     } finally {
       setPhase('idle')
       setProgress(null)
@@ -397,10 +432,7 @@ function TemplateCard({
       <div className="flex items-start justify-between gap-3">
         <h3 className="flex items-center gap-2.5 text-base font-semibold text-neutral-100">
           <span className="h-8 w-8 shrink-0 rounded-lg bg-[#00c0fa]/15 text-[#00c0fa] flex items-center justify-center">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M3 9h18M9 21V9" />
-            </svg>
+            <Icon name="table" className="h-4 w-4" />
           </span>
           {template.name}
         </h3>
@@ -449,23 +481,25 @@ function TemplateCard({
           <div className="space-y-1 max-h-64 overflow-y-auto pr-1 mb-4">
             {titleProp && (
               <label className="flex items-center gap-2 bg-neutral-800/40 rounded-lg px-2.5 py-1.5 text-sm text-neutral-400">
-                <input type="checkbox" checked disabled />
+                <Checkbox checked onChange={() => {}} className="opacity-50 pointer-events-none" />
                 {titleProp.name} <span className="text-xs text-neutral-600">{tt('(başlık, kaldırılamaz)')}</span>
               </label>
             )}
             {restProps.map((p) => (
-              <label
+              // v1.28 (P7): tarayıcının düz onay kutusu yerine uygulamanın kendi kutucuğu; satırın tamamı tıklanır
+              <div
                 key={p.id}
-                className="flex items-center gap-2 bg-neutral-800/60 rounded-lg px-2.5 py-1.5 text-sm text-neutral-200 cursor-pointer"
+                onClick={() => toggle(p.id)}
+                className="flex items-center gap-2 bg-neutral-800/60 rounded-lg px-2.5 py-1.5 text-sm text-neutral-200 cursor-pointer select-none"
               >
-                <input type="checkbox" checked={included[p.id] ?? false} onChange={() => toggle(p.id)} />
+                <Checkbox checked={included[p.id] ?? false} onChange={() => toggle(p.id)} label={p.name} />
                 <span className="flex-1">{p.name}</span>
                 <span className="text-xs text-neutral-500">{PROPERTY_TYPE_LABELS[p.type]}</span>
-              </label>
+              </div>
             ))}
             {extraColumns.map((p) => (
               <div key={p.id} className="flex items-center gap-2 bg-neutral-800/60 rounded-lg px-2.5 py-1.5 text-sm text-neutral-200">
-                <input type="checkbox" checked disabled />
+                <Checkbox checked onChange={() => {}} className="opacity-50 pointer-events-none" />
                 <span className="flex-1">{p.name}</span>
                 <span className="text-xs text-neutral-500">{PROPERTY_TYPE_LABELS[p.type]}</span>
                 <button onClick={() => removeExtraColumn(p.id)} className="text-neutral-500 hover:text-rose-400 text-xs px-1">
@@ -515,12 +549,12 @@ function TemplateCard({
               ) : (
                 <>
                   <p className={`text-sm ${titleMapped ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {ttx('{0} satır, {1} sütun bulundu — {2}', rawRows.length, csvPlans.length, titleMapped ? tt('✓ "{0}" eşlendi.', titleProp.name) : tt('bir sütunu "{0}" alanına eşlemelisin.', titleProp.name))}
+                    {ttx('{0} satır, {1} sütun bulundu — {2}', rawRows.length, csvPlans.length, titleMapped ? tt('"{0}" eşlendi.', titleProp.name) : tt('bir sütunu "{0}" alanına eşlemelisin.', titleProp.name))}
                   </p>
                   <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                     {csvPlans.map((p) => (
                       <div key={p.header} className="flex items-center gap-2 bg-neutral-800/60 rounded-lg px-2 py-1.5">
-                        <input type="checkbox" checked={p.include} onChange={(e) => updatePlan(p.header, { include: e.target.checked })} />
+                        <Checkbox checked={p.include} onChange={() => updatePlan(p.header, { include: !p.include })} label={p.header} />
                         <span className="text-sm text-neutral-200 flex-1 truncate">{p.header}</span>
                         <Select
                           value={p.mapTo}
@@ -543,12 +577,12 @@ function TemplateCard({
                         className="block text-sm text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-800 file:px-3 file:py-1.5 file:text-neutral-200"
                       />
                       {imageFiles.size > 0 ? (
-                        <p className="text-sm text-emerald-400 mt-2">{ttx('✓ {0} dosya bulundu.', imageFiles.size)}</p>
+                        <p className="flex items-center gap-1.5 text-sm text-emerald-400 mt-2"><Icon name="check" className="h-4 w-4" />{ttx('{0} dosya bulundu.', imageFiles.size)}</p>
                       ) : (
-                        <label className="flex items-center gap-2 text-sm text-neutral-400 mt-2 cursor-pointer">
-                          <input type="checkbox" checked={skipImages} onChange={(e) => setSkipImages(e.target.checked)} />
+                        <div className="flex items-center gap-2 text-sm text-neutral-400 mt-2 cursor-pointer select-none" onClick={() => setSkipImages((v) => !v)}>
+                          <Checkbox checked={skipImages} onChange={() => setSkipImages((v) => !v)} />
                           {tt('Görselleri şimdilik atla')}
-                        </label>
+                        </div>
                       )}
                     </div>
                   )}
@@ -609,7 +643,7 @@ function TemplateCard({
               style={primaryButtonStyle}
               className={`text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON}`}
             >
-              {phase === 'creating' ? tt('Oluşturuluyor...') : busy ? tt('İşleniyor...') : tt('Arşivi Oluştur')}
+              {phase === 'creating' ? tt('Oluşturuluyor...') : busy ? tt('İşleniyor...') : resumeName ? tt('Kaldığı yerden devam et') : tt('Arşivi Oluştur')}
             </button>
             <button onClick={() => setOpen(false)} disabled={busy} className="text-neutral-400 hover:text-neutral-200 text-sm px-4 py-2 disabled:opacity-40">
               {tt('Vazgeç')}
@@ -637,6 +671,7 @@ function NewTemplateForm({
   onCreated: (name: string) => void
   onCancel: () => void
 }) {
+  const { notify } = useToast()
   const [mode, setMode] = useState<'arsiv' | 'sifir'>(boards.length > 0 ? 'arsiv' : 'sifir')
   const [boardId, setBoardId] = useState(boards[0]?.id ?? '')
   const [name, setName] = useState(boards[0]?.name ?? '')
@@ -702,6 +737,9 @@ function NewTemplateForm({
         })
       }
       onCreated(name.trim())
+    } catch (err) {
+      // v1.28 (A11): hata sessizce yutuluyordu — düğme geri gelip hiçbir şey olmamış gibi görünüyordu
+      notify(err instanceof Error ? err.message : tt('Şablon kaydedilemedi.'), 'danger')
     } finally {
       setBusy(false)
     }

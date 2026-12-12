@@ -5360,3 +5360,115 @@ export function PuanKartiVisual() {
     </Frame>
   )
 }
+
+// v1.28: Benzer İçerikler şeridinin iki yanında ok düğmeleri
+export function BenzerOklarVisual() {
+  return (
+    <Frame viewBox={VB}>
+      <Line x={20} y={30} w={90} />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g key={i}>
+          <rect x={22 + i * 60} y={46} width={50} height={74} rx={4} className="fill-neutral-700" />
+          <Line x={22 + i * 60} y={128} w={42} light />
+        </g>
+      ))}
+      {[14, 306].map((cx, i) => (
+        <g key={cx}>
+          <circle cx={cx} cy={83} r={12} className="fill-neutral-950 stroke-neutral-500" strokeWidth={1} />
+          <path d={i ? `M${cx - 3} 77 l6 6 l-6 6` : `M${cx + 3} 77 l-6 6 l6 6`} fill="none" className="stroke-neutral-100" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      ))}
+      <Pin x={306} y={60} n={1} />
+    </Frame>
+  )
+}
+
+// v1.28: arşivde olmayan yapımın penceresi artık detay penceresi gibi dolu
+export function DoluOnizlemeVisual() {
+  return (
+    <Frame viewBox={VB}>
+      <rect x={8} y={8} width={304} height={52} rx={6} className="fill-neutral-800" />
+      <rect x={18} y={36} width={34} height={50} rx={3} className="fill-neutral-600" />
+      <Line x={60} y={66} w={80} />
+      <Line x={60} y={76} w={110} light />
+      <Line x={18} y={96} w={180} light />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <circle key={i} cx={30 + i * 30} cy={122} r={10} className="fill-neutral-600" />
+      ))}
+      {[0, 1, 2, 3, 4].map((i) => (
+        <rect key={i} x={18 + i * 36} y={142} width={30} height={30} rx={3} className="fill-neutral-700" />
+      ))}
+      <Box x={222} y={66} w={90} h={106} r={6} strong />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Line key={i} x={230} y={80 + i * 18} w={60 - (i % 2) * 18} light />
+      ))}
+      <rect x={18} y={14} width={64} height={14} rx={7} className="fill-neutral-900" />
+      <Pin x={30} y={122} n={1} />
+      <Pin x={300} y={72} n={2} />
+      <Pin x={176} y={142} n={3} />
+      <Pin x={82} y={21} n={4} />
+    </Frame>
+  )
+}
+
+// v1.28: büyük silmelerde ortada açılan onay penceresi
+export function OnayPenceresiVisual() {
+  return (
+    <Frame viewBox={VB}>
+      <rect x={0} y={0} width={320} height={180} className="fill-neutral-950" opacity={0.6} />
+      <Box x={70} y={34} w={180} h={112} r={8} strong />
+      <circle cx={92} cy={56} r={9} className="fill-rose-500/30" />
+      <Line x={108} y={52} w={110} />
+      <Line x={84} y={76} w={150} light />
+      <Line x={84} y={86} w={120} light />
+      <Line x={84} y={96} w={90} light />
+      <rect x={110} y={118} width={60} height={18} rx={9} className="fill-neutral-700" />
+      <rect x={178} y={118} width={60} height={18} rx={9} className="fill-rose-500" />
+      <Pin x={232} y={82} n={1} />
+      <Pin x={244} y={127} n={2} />
+    </Frame>
+  )
+}
+
+// v1.28: aramada ok tuşlarıyla gezinme
+export function AramaKlavyeVisual() {
+  return (
+    <Frame viewBox={VB}>
+      <rect x={20} y={14} width={240} height={22} rx={11} className="fill-neutral-800" />
+      <Line x={34} y={25} w={70} light />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <rect key={i} x={20 + i * 56} y={52} width={46} height={70} rx={4} className={i === 1 ? 'fill-neutral-600' : 'fill-neutral-700'} stroke={i === 1 ? '#00c0fa' : 'none'} strokeWidth={2} />
+      ))}
+      <circle cx={290} cy={25} r={10} className="fill-neutral-800" />
+      <path d="M286 21l8 8M294 21l-8 8" className="stroke-neutral-300" strokeWidth={1.6} strokeLinecap="round" />
+      <Line x={20} y={140} w={180} light />
+      <Pin x={99} y={52} n={1} />
+      <Pin x={210} y={140} n={2} />
+      <Pin x={290} y={44} n={3} />
+    </Frame>
+  )
+}
+
+// v1.28: pano kartında "Taşı" menüsü
+export function PanoTasiVisual() {
+  return (
+    <Frame viewBox={VB}>
+      {[0, 1, 2].map((c) => (
+        <g key={c}>
+          <rect x={14 + c * 100} y={12} width={92} height={156} rx={6} className="fill-neutral-900" />
+          <Line x={22 + c * 100} y={24} w={50} />
+          {[0, 1].map((r) => (
+            <rect key={r} x={22 + c * 100} y={36 + r * 44} width={76} height={36} rx={4} className="fill-neutral-700" />
+          ))}
+        </g>
+      ))}
+      <circle cx={90} cy={44} r={6} className="fill-neutral-600" />
+      <Box x={84} y={54} w={90} h={58} r={5} strong />
+      {[0, 1, 2].map((i) => (
+        <Line key={i} x={94} y={68 + i * 14} w={60} light />
+      ))}
+      <Pin x={90} y={30} n={1} />
+      <Pin x={180} y={60} n={2} />
+    </Frame>
+  )
+}

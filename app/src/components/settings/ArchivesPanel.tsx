@@ -18,6 +18,7 @@ import { tt } from '../../lib/i18n'
 import EmptyState from '../EmptyState'
 import { LineSkeleton } from '../Skeleton'
 import ArchiveCard from './ArchiveCard'
+import { api } from '../../lib/api'
 
 const BLANK = '__blank__'
 const BUILTIN = '__builtin__'
@@ -31,7 +32,7 @@ export default function ArchivesPanel() {
   const { boards, loading, createBoard, deleteBoard } = useBoards()
   const { templates: customTemplates } = useTemplates()
   const { settings, saveSettings, selectBoardIfNone } = useHomeSettings()
-  const { confirm } = useToast()
+  const { confirm, notify } = useToast()
   const navigate = useNavigate()
   // Ayar aramasından gelince (?alt=yedek gibi) doğrudan o alt sekme açılır
   const [tab, setTab] = useState<'arsivler' | 'sablonlar' | 'ice-aktar' | 'api' | 'yedek'>(() => {
@@ -70,12 +71,31 @@ export default function ArchivesPanel() {
   async function handleDelete(e: React.MouseEvent, id: string) {
     e.preventDefault()
     e.stopPropagation()
+    // v1.28 (P1): ortada açılan, kendiliğinden kapanmayan gerçek onay penceresi — arşivin adı ve kayıt sayısıyla
+    const board = boards.find((b) => b.id === id)
+    const count = await api
+      .getRows(id)
+      .then((r) => r.length)
+      .catch(() => null)
     const ok = await confirm({
+      modal: true,
+      title: tt('Arşiv silinsin mi?'),
       message: tt('Bu arşivi ve içindeki tüm kayıtları silmek istediğine emin misin?'),
-      confirmLabel: tt('Sil'),
+      details: [
+        tt('Arşiv: {0}', board?.name ?? tt('İsimsiz')),
+        ...(count !== null ? [tt('{0} kayıt silinecek', count)] : []),
+        ...(settings.boardId === id ? [tt('Ana sayfada gösterilen arşiv bu; ana sayfa ayarları da sıfırlanır.')] : []),
+      ],
+      confirmLabel: tt('Arşivi sil'),
+      tone: 'danger',
     })
     if (!ok) return
-    await deleteBoard(id)
+    try {
+      await deleteBoard(id)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : tt('Arşiv silinemedi.'), 'danger')
+      return
+    }
     // Bu arşiv ana sayfada seçiliyse, ona bağlı sayfalar/vitrin filtresi artık anlamsız — temizle.
     if (settings.boardId === id) {
       await saveSettings({

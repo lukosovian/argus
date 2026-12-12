@@ -10,6 +10,8 @@ import { useDialogFocus } from '../hooks/useDialogFocus'
 import { tt, ttx } from '../lib/i18n'
 import Icon, { IconText } from './Icon'
 import { LineSkeleton } from './Skeleton'
+import ModalClose from './ModalClose'
+import LoadError from './LoadError'
 
 // Arşiv geçmişi penceresi — kullanıcı Notion'daki sayfa geçmişi gibi bir şey istedi. Solda gün gün ne
 // değiştiği (eklenen / değişen / silinen sayısı), sağda o günün değişiklikleri; her biri tek tek geri
@@ -23,7 +25,7 @@ function formatBytes(b: number): string {
 
 const TYPE_LOOK: Record<HistoryEntry['type'], { label: string; cls: string; undo: string }> = {
   create: { label: tt('Eklendi'), cls: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30', undo: tt('Eklemeyi geri al') },
-  update: { label: tt('Değişti'), cls: 'text-[#7fdcff] bg-[#00c0fa]/10 border-[#00c0fa]/30', undo: 'Geri al' },
+  update: { label: tt('Değişti'), cls: 'text-[#7fdcff] bg-[#00c0fa]/10 border-[#00c0fa]/30', undo: tt('Geri al') },
   delete: { label: tt('Silindi'), cls: 'text-rose-300 bg-rose-500/10 border-rose-500/30', undo: tt('Geri getir') },
 }
 
@@ -46,6 +48,9 @@ export default function HistoryModal({
   const [busy, setBusy] = useState<string | null>(null)
   const [onlyRow, setOnlyRow] = useState<Row | null>(row ?? null)
   const [reload, setReload] = useState(0)
+  // v1.28 (H7): geçmiş gelmeyince "Henüz değişiklik yok" demesin — "Yüklenemedi · Tekrar dene"
+  const [daysFailed, setDaysFailed] = useState(false)
+  const [entriesFailed, setEntriesFailed] = useState(false)
   // Alan ayarları (sınırı değiştir, yer aç) — kullanıcı "boyut sınırını değiştirebileceğim bir yer" istedi.
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [customGb, setCustomGb] = useState('')
@@ -60,30 +65,43 @@ export default function HistoryModal({
     api.getHistoryStatus().then(setStatus).catch(() => {})
     if (onlyRow) {
       setEntries(null)
+      setEntriesFailed(false)
       api
         .getRowHistory(board.id, onlyRow.id)
         .then((r) => setEntries(r.entries))
-        .catch(() => setEntries([]))
+        .catch(() => {
+          setEntries([])
+          setEntriesFailed(true)
+        })
       return
     }
+    setDaysFailed(false)
     api
       .getHistoryDays(board.id)
       .then((r) => {
         setDays(r.days)
         setDay((d) => d ?? r.days[0]?.day ?? null)
       })
-      .catch(() => setDays([]))
+      .catch(() => {
+        setDays([])
+        setDaysFailed(true)
+      })
   }, [board.id, onlyRow, reload])
 
   useEffect(() => {
     if (onlyRow || !day) return
     setEntries(null)
+    setEntriesFailed(false)
     // Günler arasında hızlı geçince önceki günün geç gelen cevabı yenisinin yerine gösterilmesin
     let alive = true
     api
       .getHistoryDay(board.id, day)
       .then((r) => alive && setEntries(r.entries))
-      .catch(() => alive && setEntries([]))
+      .catch(() => {
+        if (!alive) return
+        setEntries([])
+        setEntriesFailed(true)
+      })
     return () => {
       alive = false
     }
@@ -95,6 +113,15 @@ export default function HistoryModal({
   useEscape(true, onClose)
 
   async function undo(e: HistoryEntry) {
+    // v1.28 (A10): "Eklemeyi geri al" kaydı siliyor — onaysız olmasın
+    if (e.type === 'create') {
+      const ok = await confirm({
+        message: tt('"{0}" arşivden kaldırılsın mı? (Sonra buradan "Geri getir" ile geri getirebilirsin.)', e.title || tt('Kayıt')),
+        confirmLabel: tt('Kaldır'),
+        tone: 'danger',
+      })
+      if (!ok) return
+    }
     setBusy(e.id)
     try {
       await api.undoHistory(board.id, e.id)
@@ -138,14 +165,21 @@ export default function HistoryModal({
         confirmLabel: tt('Sil ve sınırı ayarla'),
       })
       if (!ok) return
-      await api.setHistoryLimit(next)
-      const r = await api.trimHistory()
-      notify(tt('Sınır {0} yapıldı, en eski {1} parça silindi.', formatBytes(next), r.removed))
-    } else {
-      await api.setHistoryLimit(next)
-      notify(tt('Geçmiş için ayrılan alan {0} yapıldı.', formatBytes(next)))
     }
-    setCustomGb('')
+    // v1.28 (A10): sunucu hata verirse sessizce yutulmasın (eskiden yakalanmıyordu)
+    try {
+      if (status.bytes > next * 0.9) {
+        await api.setHistoryLimit(next)
+        const r = await api.trimHistory()
+        notify(tt('Sınır {0} yapıldı, en eski {1} parça silindi.', formatBytes(next), r.removed))
+      } else {
+        await api.setHistoryLimit(next)
+        notify(tt('Geçmiş için ayrılan alan {0} yapıldı.', formatBytes(next)))
+      }
+      setCustomGb('')
+    } catch (err) {
+      notify(err instanceof Error ? err.message : tt('Sınır değiştirilemedi.'), 'danger')
+    }
     setReload((n) => n + 1)
   }
 
@@ -156,8 +190,12 @@ export default function HistoryModal({
       confirmLabel: tt('Eskileri sil'),
     })
     if (!ok) return
-    const r = await api.trimHistory()
-    notify(r.removed ? tt('En eski {0} parça silindi.', r.removed) : tt('Silinecek bir şey yoktu, geçmiş zaten sınırın altında.'))
+    try {
+      const r = await api.trimHistory()
+      notify(r.removed ? tt('En eski {0} parça silindi.', r.removed) : tt('Silinecek bir şey yoktu, geçmiş zaten sınırın altında.'))
+    } catch (err) {
+      notify(err instanceof Error ? err.message : tt('Yer açılamadı.'), 'danger')
+    }
     setReload((n) => n + 1)
   }
 
@@ -189,13 +227,7 @@ export default function HistoryModal({
           >
             <Icon name="gear" className="h-3.5 w-3.5" /> {tt('Alan ayarları')}
           </button>
-          <button
-            onClick={onClose}
-            aria-label={tt('Kapat')}
-            className="h-8 w-8 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 flex items-center justify-center text-neutral-400 hover:text-neutral-50 text-lg leading-none transition"
-          >
-            ×
-          </button>
+          <ModalClose onClick={onClose} />
           </div>
         </div>
         {settingsOpen && status && (
@@ -264,8 +296,9 @@ export default function HistoryModal({
           {onlyRow ? (
             <>
               {tt('Bu kaydın bütün değişiklikleri, yeniden eskiye.')}{' '}
-              <button onClick={() => setOnlyRow(null)} className="text-[#00c0fa] hover:underline">
-                {tt('Tüm arşivin geçmişi ›')}
+              <button onClick={() => setOnlyRow(null)} className="inline-flex items-center gap-0.5 text-[#00c0fa] hover:underline">
+                {tt('Tüm arşivin geçmişi')}
+                <Icon name="chevronRight" className="h-3.5 w-3.5" />
               </button>
             </>
           ) : (
@@ -277,7 +310,8 @@ export default function HistoryModal({
           {!onlyRow && (
             <div className="md:max-h-[60vh] md:overflow-y-auto space-y-1 md:pr-1">
               {days === null && <LineSkeleton lines={5} />}
-              {days?.length === 0 && <p className="text-sm text-neutral-500">{tt('Henüz kayıtlı bir değişiklik yok. Bundan sonra yaptıkların burada görünecek.')}</p>}
+              {daysFailed && <LoadError className="py-6" onRetry={() => setReload((n) => n + 1)} />}
+              {!daysFailed && days?.length === 0 && <p className="text-sm text-neutral-500">{tt('Henüz kayıtlı bir değişiklik yok. Bundan sonra yaptıkların burada görünecek.')}</p>}
               {days?.map((d) => (
                 <button
                   key={d.day}
@@ -318,6 +352,8 @@ export default function HistoryModal({
             )}
             {entries === null ? (
               <LineSkeleton />
+            ) : entriesFailed ? (
+              <LoadError onRetry={() => setReload((n) => n + 1)} />
             ) : entries.length === 0 ? (
               <p className="text-sm text-neutral-500">{onlyRow ? tt('Bu kayıt için kayıtlı bir değişiklik yok.') : tt('Bu gün için değişiklik yok.')}</p>
             ) : (

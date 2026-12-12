@@ -335,6 +335,32 @@ html.argus-mobile body {
 :root[data-theme='light'] .text-\[\#00c0fa\] {
   color: #0284c7;
 }
+/* v1.28 (H6): telefondaki durum rozetleri ve kartlarındaki açık renk yazılar da (camgöbeği, sarı, yeşil, kırmızı) açık
+   temada koyulaşır; koyu renkli rozet zeminleri de açık tonuna döner. Flashback sayfası hep karanlık, ona dokunulmaz. */
+:root[data-theme='light'] .text-\[\#bdeeff\]:not(.fb-page *) {
+  color: #0369a1;
+}
+:root[data-theme='light'] .text-\[\#fde68a\]:not(.fb-page *) {
+  color: #b45309;
+}
+:root[data-theme='light'] .text-\[\#a7f3d0\]:not(.fb-page *) {
+  color: #047857;
+}
+:root[data-theme='light'] .text-\[\#fecaca\]:not(.fb-page *) {
+  color: #be123c;
+}
+:root[data-theme='light'] .bg-red-950\/95 {
+  background-color: rgb(254 226 226 / 0.96);
+}
+:root[data-theme='light'] .bg-amber-950\/95 {
+  background-color: rgb(254 243 199 / 0.96);
+}
+:root[data-theme='light'] .bg-emerald-950\/95 {
+  background-color: rgb(209 250 229 / 0.96);
+}
+:root[data-theme='light'] .bg-\[\#062033\]\/95 {
+  background-color: rgb(224 242 254 / 0.96);
+}
 :root[data-theme='light'] .text-amber-200,
 :root[data-theme='light'] .text-amber-300,
 :root[data-theme='light'] .text-amber-400 {

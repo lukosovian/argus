@@ -24,6 +24,12 @@ import { useProfiles } from '../hooks/useProfiles'
 import PersonModal from '../components/PersonModal'
 import DateField from '../components/DateField'
 import PosterWallHero from '../components/PosterWallHero'
+import ScrollRow from '../components/ScrollRow'
+import { MOBILE } from '../lib/mobile/ui'
+
+// v1.28: grafik sayıları sadece fareyle üstüne gelince çıkıyordu; telefonda/dokunmatik ekranda hiç okunamıyordu.
+// Dokunmatikte sütun sayıları sabit küçük yazılır, öbür grafiklerde dokununca kutu birkaç saniye görünür.
+const TOUCH = MOBILE || (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: none)').matches))
 
 // Kullanıcı "istatistikleri güzelleştir" dedi (26 Eylül 2026). Renkler dataviz becerisindeki doğrulanmış
 // varsayılan paletten — artık uygulamada açık tema da olduğu için İKİ mod da seçili: her mod kendi
@@ -487,7 +493,20 @@ function useTip(trackActive = true) {
     activeRef.current = t
     setActive(t)
   }
+  const hideT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(hideT.current), [])
   const bind = (title: string, value: string) => ({
+    // v1.28: dokununca da göster (parmak kalkınca kaybolmasın diye 2,5 sn kalır)
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      clearTimeout(hideT.current)
+      store.set({ x: e.clientX, y: e.clientY, title, value })
+      setActiveOnce(title)
+      hideT.current = setTimeout(() => {
+        store.set(null)
+        setActiveOnce(undefined)
+      }, 2500)
+    },
     onMouseMove: (e: React.MouseEvent) => {
       pending.current = { x: e.clientX, y: e.clientY, title, value }
       if (!frame.current)
@@ -760,8 +779,11 @@ function Columns({
             onClick={onPick ? () => onPick(d.key) : undefined}
             {...bind(d.tipTitle, onPick ? tt('{0} kayıt · takvimde görmek için tıkla', d.count) : tt('{0} kayıt', d.count))}
           >
-            {(fancy ? active === d.tipTitle || (!active && d.key === highlightKey) : d.key === maxKey) && (
+            {(fancy ? active === d.tipTitle || (!active && d.key === highlightKey) : d.key === maxKey) ? (
               <span className="text-[11px] font-semibold text-neutral-300 mb-1 tabular-nums">{d.count}</span>
+            ) : (
+              // Dokunmatikte üstüne gelme yok: her sütunun sayısı küçük ve sabit yazılı (v1.28)
+              TOUCH && d.count > 0 && <span className="text-[9px] text-neutral-500 mb-0.5 tabular-nums">{d.count}</span>
             )}
             <div
               className={`w-full max-w-[36px] transition-[opacity,filter] ${fancy ? 'rounded-t-[7px] rounded-b-[2px] origin-bottom' : 'rounded-t-[4px]'}`}
@@ -770,9 +792,10 @@ function Columns({
                 background: !fancy
                   ? palette.sequential
                   : d.key === highlightKey
-                    ? 'linear-gradient(180deg,#00c0fa,#015eea)'
-                    : `linear-gradient(180deg,${palette.sequential},${palette.sequential}99)`,
-                boxShadow: fancy && d.key === highlightKey ? '0 0 22px rgba(0,192,250,.45)' : undefined,
+                    ? palette.sequential
+                    : `linear-gradient(180deg,${palette.sequential}aa,${palette.sequential}66)`,
+                // v1.28: sayfada tek mavi ölçek (vurgulanan sütun da ısı haritası da aynı mavinin tonları)
+                boxShadow: fancy && d.key === highlightKey ? `0 0 18px ${palette.sequential}73` : undefined,
                 opacity: active && active !== d.tipTitle ? 0.45 : 1,
                 animation: fancy ? 'argus-sutun-buyu .9s cubic-bezier(.2,.8,.2,1) both' : undefined,
               }}
@@ -861,7 +884,7 @@ function Donut({ buckets, palette, onPick }: { buckets: Bucket[]; palette: Palet
 }
 
 // Bütün yıl tek karede: her gün bir kare, izlediğin günler maviden parlak maviye (v1.23.3, öneri S3)
-function YearHeatmap({ daily: titles, eps, year, onPick }: { daily: Map<string, number>; eps: Map<string, number>; year: number; onPick: (day: string) => void }) {
+function YearHeatmap({ daily: titles, eps, year, onPick, palette }: { daily: Map<string, number>; eps: Map<string, number>; year: number; onPick: (day: string) => void; palette: Palette }) {
   // gün başına yapım (İzleme Tarihi) + bölüm (bölüm tikleri)
   const daily = new Map<string, number>()
   for (const [d, n] of titles) daily.set(d, n)
@@ -873,6 +896,12 @@ function YearHeatmap({ daily: titles, eps, year, onPick }: { daily: Map<string, 
     return [t ? tt('{0} yapım', t) : '', e ? tt('{0} bölüm', e) : ''].filter(Boolean).join(' · ')
   }
   const { bind, node } = useTip(false)
+  // v1.28: dar ekranda harita yılın başından açılıyordu, bugünü görmek için sağa kaydırmak gerekiyordu — açılınca sona kayar
+  const wrap = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = wrap.current?.querySelector<HTMLElement>('.overflow-x-auto')
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [year])
   const start = new Date(year, 0, 1)
   const lead = (start.getDay() + 6) % 7
   const today = new Date()
@@ -892,7 +921,8 @@ function YearHeatmap({ daily: titles, eps, year, onPick }: { daily: Map<string, 
     else if (c) run = 0
   }
   const lvl = (n: number) => (n === 0 ? 0 : Math.min(4, Math.ceil((n / max) * 4)))
-  const bg = ['var(--color-neutral-800)', '#0b3a6e', '#0b5ac0', '#0a85e8', '#00c0fa']
+  // v1.28: sayfada üç ayrı mavi ölçek vardı; ısı haritası da öbür grafiklerin mavisinin (palette.sequential) tonları
+  const bg = ['var(--color-neutral-800)', ...[30, 52, 76, 100].map((p) => `color-mix(in srgb, ${palette.sequential} ${p}%, var(--color-neutral-800))`)]
   const monthStarts = Array.from({ length: 12 }, (_, m) => {
     const idx = cells.indexOf(`${year}-${String(m + 1).padStart(2, '0')}-01`)
     return idx < 0 ? null : { m, col: Math.floor(idx / 7) }
@@ -900,7 +930,9 @@ function YearHeatmap({ daily: titles, eps, year, onPick }: { daily: Map<string, 
   return (
     <div>
       <p className="text-xs text-neutral-500 mb-3">{tt('{0} gün izledin · en uzun seri {1} gün', active, best)}</p>
-      <div className="overflow-x-auto no-scrollbar">
+      <div ref={wrap}>
+      <ScrollRow className="" arrowTop="45%">
+      <div className="w-full min-w-[620px] shrink-0">
         <div className="grid gap-[3px] min-w-[620px]" style={{ gridTemplateRows: 'repeat(7, minmax(0,1fr))', gridAutoFlow: 'column', gridTemplateColumns: `repeat(${weeks}, minmax(0,1fr))` }}>
           {cells.map((c, i) =>
             c ? (
@@ -910,7 +942,7 @@ function YearHeatmap({ daily: titles, eps, year, onPick }: { daily: Map<string, 
                 {...bind(c.split('-').reverse().join('.'), tip(c))}
                 aria-label={`${c.split('-').reverse().join('.')}: ${tip(c)}`}
                 className="aspect-square rounded-[3px] hover:ring-1 hover:ring-neutral-300 transition"
-                style={{ background: bg[lvl(daily.get(c) ?? 0)], boxShadow: lvl(daily.get(c) ?? 0) === 4 ? '0 0 6px rgba(0,192,250,.6)' : undefined }}
+                style={{ background: bg[lvl(daily.get(c) ?? 0)] }}
               />
             ) : (
               <span key={'b' + i} />
@@ -924,6 +956,16 @@ function YearHeatmap({ daily: titles, eps, year, onPick }: { daily: Map<string, 
             </span>
           ))}
         </div>
+      </div>
+      </ScrollRow>
+      </div>
+      {/* Renk açıklaması: az → çok */}
+      <div className="flex items-center justify-end gap-1 mt-1 text-[10px] text-neutral-500">
+        <span className="mr-1">{tt('Az')}</span>
+        {bg.map((c, i) => (
+          <span key={i} className="h-2.5 w-2.5 rounded-[2px]" style={{ background: c }} />
+        ))}
+        <span className="ml-1">{tt('Çok')}</span>
       </div>
       {node}
     </div>
@@ -1195,7 +1237,7 @@ function RangeBar({
       {mode === 'ozel' && (
         <span className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
           <DateField value={from} max={to} allowEmpty={false} onChange={(d) => d && setFrom(d)} className="w-36" ariaLabel={tt('Başlangıç')} />
-          <span>→</span>
+          <Icon name="chevronRight" className="h-4 w-4" />
           <DateField value={to} min={from} allowEmpty={false} onChange={(d) => d && setTo(d)} className="w-36" ariaLabel={tt('Bitiş')} />
         </span>
       )}
@@ -1333,13 +1375,15 @@ function UndatedNote({ stats, boardId }: { stats: Stats; boardId: string }) {
         {tt(' — bu grafiklerde sayılmıyor.')}
       </span>
       {views > 0 && (
-        <button onClick={() => navigate(`/takvim?gorunum=yil&ay=${calYear}-01#gunu-bilinmeyenler`)} className="font-semibold text-amber-100 hover:underline">
-          {tt('Tarih ver ›')}
+        <button onClick={() => navigate(`/takvim?gorunum=yil&ay=${calYear}-01#gunu-bilinmeyenler`)} className="inline-flex items-center gap-0.5 font-semibold text-amber-100 hover:underline">
+          {tt('Tarih ver')}
+          <Icon name="chevronRight" className="h-3.5 w-3.5" />
         </button>
       )}
       {u.episodes > 0 && (
-        <button onClick={() => navigate(`/board/${boardId}?saglik=1`)} className="font-semibold text-amber-100 hover:underline">
-          {tt('Sağlık Kontrolü ›')}
+        <button onClick={() => navigate(`/board/${boardId}?saglik=1`)} className="inline-flex items-center gap-0.5 font-semibold text-amber-100 hover:underline">
+          {tt('Sağlık Kontrolü')}
+          <Icon name="chevronRight" className="h-3.5 w-3.5" />
         </button>
       )}
     </p>
@@ -1349,7 +1393,7 @@ function UndatedNote({ stats, boardId }: { stats: Stats; boardId: string }) {
 // En çok tekrar izlediklerin (v1.26, Y22): afiş + "4 kez" rozeti, tıklayınca kaydın detayı
 function RewatchGrid({ items, onOpen }: { items: Stats['rewatched']; onOpen: (rowId: string) => void }) {
   return (
-    <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+    <ScrollRow className="gap-3 pb-1">
       {items.map((it, i) => (
         <button key={it.id} onClick={() => onOpen(it.id)} title={it.title} className="group w-[112px] sm:w-[136px] shrink-0 text-left">
           <span className="relative block aspect-[2/3] rounded-xl overflow-hidden bg-neutral-800 shadow-lg shadow-black/40">
@@ -1367,7 +1411,7 @@ function RewatchGrid({ items, onOpen }: { items: Stats['rewatched']; onOpen: (ro
           <span className="block mt-1.5 text-xs text-neutral-200 truncate">{it.title}</span>
         </button>
       ))}
-    </div>
+    </ScrollRow>
   )
 }
 
@@ -1647,7 +1691,7 @@ export default function Istatistikler() {
 
       {(stats.hasDates || episodesDaily.size > 0) && (
         <Card title={tt('{0} yılında izlediğin günler', heatYear)} subtitle={tt('Her kare bir gün; ne kadar çok izlediysen o kadar parlak · bir güne tıklayınca Takvim\'de açılır')}>
-          <YearHeatmap daily={stats.daily} eps={episodesDaily} year={heatYear} onPick={(d) => navigate(`/takvim?ay=${d.slice(0, 7)}&gun=${d}`)} />
+          <YearHeatmap palette={palette} daily={stats.daily} eps={episodesDaily} year={heatYear} onPick={(d) => navigate(`/takvim?ay=${d.slice(0, 7)}&gun=${d}`)} />
           {!stats.hasDates && <UndatedNote stats={stats} boardId={board.id} />}
         </Card>
       )}

@@ -7,140 +7,17 @@ import { BRAND_GRADIENT, BRAND_TEXT, PRIMARY_BUTTON, primaryButtonStyle } from '
 import { useToast } from '../hooks/useToast'
 import { tt, ttx } from '../lib/i18n'
 import Icon from '../components/Icon'
+import { searchFold } from '../lib/search'
 
 // Küçük rozet-ikon (başlığın yanındaki) — büyük "wireframe" görselden ayrı, sadece o bölümü
-// tek bakışta tanımak için. Gradyanlı kare arka plan + beyaz stroke ikon, hepsi aynı 24x24
-// viewBox/1.8 kalınlık kuralına uyuyor (yeni bir ikon eklenirse de aynı kurala uysun).
+// tek bakışta tanımak için. Gradyanlı kare arka plan + beyaz ikon. v1.28: eskiden çizgi (outline) ve çoğu konuyla
+// alakasız yedi ikon dönüp duruyordu (Bildirimler'de profil, İstatistikler'de ev…); artık her konunun kendi
+// dolgulu ikonu (components/Icon).
 function Pictogram({ children }: { children: ReactNode }) {
   return (
     <div style={{ background: BRAND_GRADIENT }} className="h-11 w-11 rounded-xl flex items-center justify-center text-white shrink-0">
       {children}
     </div>
-  )
-}
-
-function ProfileIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20c0-4.2 3.6-7 8-7s8 2.8 8 7" />
-    </svg>
-  )
-}
-
-function HomeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
-    </svg>
-  )
-}
-
-// Mod satırı ikonu — hafif yuvarlatılmış köşeli bir kare, içinde iki yuvarlak göz ve gülümseyen
-// bir ağız: "ruh hali/mod" fikrini bir yüzle anlatmak, soyut bir kıvılcım/sparkle ikonundan daha
-// doğrudan anlaşılır. Aşağıdaki ModWireframe'in içindeki minik yüzlerle de aynı dil.
-function MoodFaceIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <rect x="3" y="3" width="18" height="18" rx="6" />
-      <circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none" />
-      <path d="M8.5 15c1 1.1 2.2 1.7 3.5 1.7s2.5-.6 3.5-1.7" />
-    </svg>
-  )
-}
-
-function DatabaseIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <ellipse cx="12" cy="5" rx="8" ry="3" />
-      <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
-      <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
-    </svg>
-  )
-}
-
-function GearIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.64 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9c.1.36.5 1 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z" />
-    </svg>
-  )
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <circle cx="11" cy="11" r="7" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  )
-}
-
-function PlayCircleIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-5 w-5"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M10 8.5v7l6-3.5-6-3.5Z" />
-    </svg>
   )
 }
 
@@ -534,7 +411,7 @@ function TelefonTakvimWireframe() {
 const PHONE_TOPICS = (): Topic[] => [
   {
     group: 'telefon',
-    icon: <HomeIcon />,
+    icon: <Icon name="menu" className="h-5 w-5" />,
     title: tt('Telefonda ARGUS'),
     where: tt('Alttaki menü'),
     text: tt("Alttaki menüden Ana Sayfa, Arşiv, Takvim ve Ne İzlesem'e geçersin. Diğer'de Ayarlar, İstatistikler, Koleksiyon, profil değiştirme ve tema var."),
@@ -546,7 +423,7 @@ const PHONE_TOPICS = (): Topic[] => [
   },
   {
     group: 'telefon',
-    icon: <GearIcon />,
+    icon: <Icon name="refresh" className="h-5 w-5" />,
     title: tt('PC ile eşitleme'),
     where: tt('Ayarlar › Uygulama Ayarları › PC bağlantısı'),
     text: tt("Telefondaki ARGUS, PC ile aynı Wi-Fi'a girince değişiklikleri kendiliğinden eşitler. PC yokken de kullanabilirsin: yaptıkların telefonda saklanır, PC'ye bağlanınca oraya gider."),
@@ -559,7 +436,7 @@ const PHONE_TOPICS = (): Topic[] => [
   },
   {
     group: 'telefon',
-    icon: <DatabaseIcon />,
+    icon: <Icon name="table" className="h-5 w-5" />,
     title: tt('Arşiv ve kayıt düzenleme'),
     where: tt('Alttaki menü › Arşiv'),
     text: tt("Arşivin afiş ızgarası ya da liste olarak görünür (sağ üstteki düğme). \"+\" ile yeni kayıt eklersin: adını yazman yeter, afiş ve bilgiler TMDB'den gelir."),
@@ -571,7 +448,7 @@ const PHONE_TOPICS = (): Topic[] => [
   },
   {
     group: 'telefon',
-    icon: <SearchIcon />,
+    icon: <Icon name="calendar" className="h-5 w-5" />,
     title: tt('Takvim'),
     pages: ['takvim'],
     where: tt('Alttaki menü › Takvim'),
@@ -732,7 +609,7 @@ const TOPICS: Topic[] = [
   ...(MOBILE ? PHONE_TOPICS() : []),
   {
     group: 'baslarken',
-    icon: <ProfileIcon />,
+    icon: <Icon name="person" className="h-5 w-5" />,
     title: tt('Kim izliyor?'),
     where: tt('Açılışta · Sağ üstteki profil resmi'),
     text: tt('ARGUS\'u açtığında ilk gördüğün ekran. Evdeki herkes kendi profiliyle girer; arşivler, ana sayfa ayarları ve TMDB anahtarı her profilde ayrıdır, kimsenin listesi birbirine karışmaz.'),
@@ -744,7 +621,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'baslarken',
-    icon: <HomeIcon />,
+    icon: <Icon name="home" className="h-5 w-5" />,
     title: tt('Ana Sayfa'),
     pages: ['anasayfa'],
     where: tt('Üst menü › Ana Sayfa'),
@@ -758,7 +635,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'ana-sayfa',
-    icon: <GearIcon />,
+    icon: <Icon name="eye" className="h-5 w-5" />,
     title: tt('Vitrin ve görünüm'),
     where: tt('Ayarlar › Ana Sayfa Ayarları › Görünüm'),
     text: tt('Ana sayfanın nasıl görüneceğini buradan seçersin: kartların Yatay ya da Dikey olması ve boyutu, satır başlıklarının büyüklüğü ve vitrinin görünümü.'),
@@ -771,14 +648,14 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'ana-sayfa',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="layers" className="h-5 w-5" />,
     title: tt('Satırlar: Yeni Bölümler, En İyi 10 ve daha fazlası'),
     where: tt('Ayarlar › Ana Sayfa Ayarları › Görünüm › Satırlar'),
     text: tt('Vitrinin altındaki satırları açıp kapatabilir, bazılarının kaçıncı sırada duracağını seçebilirsin.'),
     tips: [
       tt('Yeni Bölümler: durumu "İzleniyor" olan dizilerin yeni çıkan ve bu hafta çıkacak bölümleri.'),
       tt('Arşivindeki En İyi 10: en yüksek puan verdiğin 10 içerik, yanlarında büyük sıra numaralarıyla.'),
-      tt('Otomatik doldur: en altta her girişte rastgele satırlar (bir tür, bir ülke…) çıkar; kaç tane geleceğini ve hangilerinin gelip hangilerinin gelmeyeceğini (✓ gelsin / ✕ gelmesin) seçebilirsin.'),
+      tt('Otomatik doldur: en altta her girişte rastgele satırlar (bir tür, bir ülke…) çıkar; kaç tane geleceğini ve hangilerinin gelip hangilerinin gelmeyeceğini (onay: gelsin / çarpı: gelmesin) seçebilirsin.'),
       tt('"Tümü" satırını kapatabilir, kartlarını karışık ya da sıralı getirebilirsin; kapak görseli olmayan kayıtları gizleyebilirsin.'),
       tt('Kendi listelerin için: Ayarlar › Ana Sayfa Ayarları › Sayfalar — bir türe ya da duruma göre liste oluşturup üst menüye ya da ana sayfanın gövdesine eklersin.'),
     ],
@@ -790,7 +667,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'ana-sayfa',
-    icon: <MoodFaceIcon />,
+    icon: <Icon name="smile" className="h-5 w-5" />,
     title: tt('Mod satırı'),
     where: tt('Ayarlar › Ana Sayfa Ayarları › Modlar'),
     text: tt('"İzlenecek" listenden, ruh haline (moduna) göre öneriler gösteren özel satır. Her modun kendi görseli ve tür filtresi vardır; her mod günde bir kez yeni bir öneriye geçer.'),
@@ -802,7 +679,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'arsiv',
-    icon: <DatabaseIcon />,
+    icon: <Icon name="grid" className="h-5 w-5" />,
     title: tt('Veritabanı'),
     where: tt('Ayarlar › Veritabanı'),
     text: tt('Bütün kayıtlarının durduğu yer. Dört bölümden oluşur: Arşivler, Şablonlar, İçe Aktar ve API.'),
@@ -816,16 +693,16 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'arsiv',
-    icon: <DatabaseIcon />,
+    icon: <Icon name="table" className="h-5 w-5" />,
     title: tt('Arşiv tablosu'),
     pages: ['arsiv'],
     where: tt('Ayarlar › Veritabanı › bir arşive tıkla'),
-    text: tt('Kayıtlarını bir tablo olarak düzenlediğin yer. Sağ üstteki araçlarla arayabilir, filtreleyebilir (birden fazla sütun; bir tık ✓ gelsin, iki tık ✕ gelmesin), sıralayabilir ve istemediğin sütunları gizleyebilirsin. Tablonun sağ üstündeki "i" düğmesi her şeyi çizimlerle anlatan kısa bir rehber açar.'),
+    text: tt('Kayıtlarını bir tablo olarak düzenlediğin yer. Sağ üstteki araçlarla arayabilir, filtreleyebilir (birden fazla sütun; bir tık gelsin, iki tık gelmesin), sıralayabilir ve istemediğin sütunları gizleyebilirsin. Tablonun sağ üstündeki "i" düğmesi her şeyi çizimlerle anlatan kısa bir rehber açar.'),
     tips: [
       tt('Tablonun üstündeki düğmelerle (Hepsi · İzlendi · İzlenecek…) tek tıkla duruma göre süzersin; başlığın altında kaç kayıt olduğu yazar.'),
       tt('Sağa kaydırınca kaydın adı ve küçük afişi solda sabit kalır. Hücreye sığmayan etiketler için "+2" gibi bir sayı çıkar, üzerine gelince hepsi görünür.'),
       tt('Satır simgesiyle (üç çizgi) Rahat ve Sıkı görünüm arasında geçersin; araç çubuğundaki simgelerin üzerine gelince ne işe yaradıkları yazar.'),
-      tt('Bir hücreye tıklayıp değerini değiştirirsin; açılan kutuyu "Kapat" ile kapatırsın. Puan kutusunda × ile tek kriteri, "Puanı kaldır" ile hepsini silersin.'),
+      tt('Bir hücreye tıklayıp değerini değiştirirsin; açılan kutuyu "Kapat" ile kapatırsın. Puan kutusunda çarpı düğmesiyle tek kriteri, "Puanı kaldır" ile hepsini silersin.'),
       tt('Satırın solundaki altı nokta: Güncelle, Altına Satır Ekle, Çoğalt, Sil; altında kaydın ne zaman eklendiği, en son ne zaman değiştiği ve son değişiklikleri yazar. Göz ikonu o kaydın detayını açar.'),
       tt('Araç çubuğundaki "Geçmiş" (saat) düğmesi arşivdeki her eklemeyi, değişikliği ve silmeyi gün gün gösterir; yanlışlıkla sildiğini "Geri getir"le, bir değişikliği "Geri al"la geri alırsın, istersen bütün arşivi bir günün başındaki haline döndürürsün. Geçmiş için 5 GB yer ayrılır, dolunca sana sorulur; sınırı pencerenin "Alan ayarları" bölümünden değiştirirsin.'),
       tt('Sütun başlığını sürükleyip yerini değiştirebilirsin; başlığa tıklayınca adını, tipini, görevini değiştirebilir, sütunu temizleyebilir ya da silebilirsin.'),
@@ -843,7 +720,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'arsiv',
-    icon: <GearIcon />,
+    icon: <Icon name="download" className="h-5 w-5" />,
     title: tt('TMDB ile doldurma'),
     where: tt('Tabloda altı nokta › Güncelle · Seçim çubuğu › Seçilenleri Güncelle · Araç çubuğu › Genel Güncelleme'),
     text: tt('Bir kaydın sadece adını yazman yeterli: poster, yatay görsel, logo, özet, tür, ülke, yönetmen, oyuncular, süre, yaş sınırı, fragman ve dizilerde sezon/bölüm listesi TMDB\'den gelir. Önce Ayarlar › Veritabanı › API\'ye ücretsiz TMDB anahtarını girmen gerekir.'),
@@ -864,7 +741,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'arsiv',
-    icon: <SearchIcon />,
+    icon: <Icon name="globe" className="h-5 w-5" />,
     title: tt('Keşfet'),
     where: tt('Arşiv tablosu › sağ üstteki pusula'),
     text: tt('Arşivinde olmayan filmleri ve dizileri TMDB\'den getirir: film ya da dizi, tür, kaç tane ve sıralama seçersin.'),
@@ -880,13 +757,13 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'arsiv',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="heart" className="h-5 w-5" />,
     title: tt('Sağlık Kontrolü'),
     where: tt('Arşiv tablosu › sağ üstteki kalp atışı simgesi'),
     text: tt('Arşivindeki sorunlu kayıtları tek listede toplar: kapak görseli olmayanlar, eksik bilgisi olanlar (yönetmen, fragman…) ve görseli bilgisayardan silinmiş olanlar. Her kaydın yanında tam olarak neyinin eksik olduğu yazar.'),
     tips: [
       tt('Üstteki düğmelerle "Video yok", "Yönetmen yok" gibi tek bir soruna göre süzebilirsin.'),
-      tt('Gerçekten olmayan bir şey için (ör. hiç fragmanı olmayan bir film) × ile "bu kayıtta bir daha sorma" diyebilirsin.'),
+      tt('Gerçekten olmayan bir şey için (ör. hiç fragmanı olmayan bir film) çarpı düğmesiyle "bu kayıtta bir daha sorma" diyebilirsin.'),
       tt('Fikrini değiştirirsen "Sorulmayanlar" listesinden ↺ ile o alan yine sorulur.'),
       tt('Aynı yapımın iki kez eklendiği mükerrer kayıtları birleştirir; durumu "İzlendi" olup tarihi olmayanları (ya da tersini), tarihsiz bölümleri ve silinmiş kayıtlardan kalan artık verileri de burada görürsün.'),
     ],
@@ -898,7 +775,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'arsiv',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="lock" className="h-5 w-5" />,
     title: tt('Yedekleme'),
     where: tt('Ayarlar › Veritabanı › Yedekleme'),
     text: tt('Arşivlerinin, ayarlarının ve görsellerinin bir kopyasını seçtiğin klasöre alır. OneDrive ya da Google Drive klasörünü seçersen yedekler kendiliğinden buluta da gider; bilgisayarına bir şey olsa bile arşivin kaybolmaz.'),
@@ -915,7 +792,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'koleksiyon',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="film" className="h-5 w-5" />,
     title: tt('Koleksiyon'),
     pages: ['koleksiyon'],
     where: tt('Profil menüsü › Koleksiyon'),
@@ -935,14 +812,14 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'kesfet',
-    icon: <SearchIcon />,
+    icon: <Icon name="search" className="h-5 w-5" />,
     title: tt('Arama ve Ne İzlesem?'),
     pages: ['ne-izlesem'],
     where: tt('Sağ üstteki büyüteç ve yanındaki kart simgesi'),
     text: tt('Büyüteç her yerden ulaşabileceğin genel arama: başlık, oyuncu, tür ya da ülke adına göre sonuç getirir, başlığa tam uyanlar en üstte çıkar. Yanındaki kart simgesi "Ne İzlesem?": kararsız kaldığında rastgele bir şey seçer.'),
     tips: [
       tt('Klavyeden "/" tuşuna basınca arama kutusu açılır. Aradığın isim bir oyuncuya, türe ya da ülkeye uyuyorsa sonuçların en üstünde fotoğraflı olarak çıkar; tıklayınca onun listesi açılır.'),
-      tt('Ne İzlesem animasyonunu yarıda kesmek için sağ üstteki "Vazgeç"e ya da Esc tuşuna bas. Sonuç ekranında içeriği ekleyebilir, durumunu işaretleyebilir ya da "↻ Tekrar getir" ile yenisini çekebilirsin.'),
+      tt('Ne İzlesem animasyonunu yarıda kesmek için sağ üstteki "Vazgeç"e ya da Esc tuşuna bas. Sonuç ekranında içeriği ekleyebilir, durumunu işaretleyebilir ya da "Tekrar getir" ile yenisini çekebilirsin.'),
       tt('Ne İzlesem arşivinden ya da TMDB\'den (arşivinde olmayanlardan) seçebilir: Ayarlar › Ana Sayfa Ayarları › Ne İzlesem?'),
       tt('Aynı yerden hangi kayıtlar arasından seçileceğini, kaç kartın döneceğini ve kartların dikey mi yatay mı olacağını ayarlarsın.'),
       tt('TMDB\'den seçtiğinde çıkan pencereden tek tıkla İzlenecek\'e ekleyebilir ya da "bir daha gösterme" diyebilirsin.'),
@@ -951,7 +828,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'kesfet',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="doc" className="h-5 w-5" />,
     title: tt('Kayıt detayı'),
     where: tt('Bir karta ya da tablodaki göz ikonuna tıkla'),
     text: tt('Kaydın bütün bilgileri tek pencerede: fragman, özet, oyuncu kadrosu (rolleriyle), dizilerde sezon ve bölüm listesi, Türkiye\'de hangi platformda izlenebildiği (Nerede İzlenir) ve benzer içerikler.'),
@@ -960,23 +837,24 @@ const TOPICS: Topic[] = [
       tt('Bir oyuncuya ya da Bilgiler\'deki yönetmen adına tıklayınca kişinin sayfası açılır: arşivindeki yapımları ve arşivinde olmayan en bilinen işleri; tek tıkla İzlenecek\'e eklersin. "Arşivindekileri listele" ile tabloyu o kişiye göre süzersin.'),
       tt('Film bir serinin parçasıysa detayda serinin bütün filmleri sırasıyla çıkar: kaçını izlediğin, sıradaki hangisi; eksikleri tek tıkla eklersin.'),
       tt('Bir şeyi İzlendi yaptığında puanı boşsa sağ altta "Kaç puan verirsin?" kartı çıkar.'),
-      tt('Benzer İçerikler\'de bir afişe tıklayınca o içeriğin önizlemesi açılır; "+ İzlenecek" ile tek tıkla eklersin.'),
+      tt('Benzer İçerikler\'de bir afişe tıklayınca o içeriğin önizlemesi açılır; "İzlenecek" ile tek tıkla eklersin. Bilgisayarda şeridin üstüne gelince iki yanda çıkan oklarla sağa sola kaydırırsın.'),
+      tt('Arşivinde olmayan bir yapımı açtığında da pencere neredeyse arşivdeki kadar dolu gelir: oyuncular, dizilerde sezonlar, benzer içerikler. Oradan başka bir yapıma geçtiysen "Geri" ile bir öncekine dönersin.'),
       tt('Tablodan (göz ikonuyla) açtığında izlediğin bölümleri işaretleyebilir, yeni izleme tarihi ekleyebilir ve Güncelle ile TMDB\'den yenileyebilirsin.'),
     ],
     visual: <DetayWireframe />,
   },
   {
     group: 'diger',
-    icon: <HomeIcon />,
+    icon: <Icon name="chart" className="h-5 w-5" />,
     title: tt('İstatistikler'),
     pages: ['istatistik'],
     where: tt('Profil menüsü › İstatistikler'),
-    text: tt('Arşivinin özeti: toplam kayıt, izlenen ve izlenecek sayısı, bu yıl izlediklerin, toplam izleme süresi ve ortalama puan; son 12 ayda aylara göre izlediklerin, kategori ve durum dağılımı, en çok geçen türler ve ülkeler, vizyon yılına ve verdiğin puanlara göre dağılım ve en çok karşına çıkan oyuncular. Grafiklerin üzerine gelince tam sayılar görünür.'),
+    text: tt('Arşivinin özeti: toplam kayıt, izlenen ve izlenecek sayısı, bu yıl izlediklerin, toplam izleme süresi ve ortalama puan; son 12 ayda aylara göre izlediklerin, kategori ve durum dağılımı, en çok geçen türler ve ülkeler, vizyon yılına ve verdiğin puanlara göre dağılım ve en çok karşına çıkan oyuncular. Grafiklerin üzerine gelince (telefonda dokununca) tam sayılar görünür; ısı haritası açılınca bugüne kayar.'),
     visual: <IstatistikWireframe />,
   },
   {
     group: 'diger',
-    icon: <ProfileIcon />,
+    icon: <Icon name="bell" className="h-5 w-5" />,
     title: tt('Bildirimler'),
     where: tt('Üst menüdeki zil'),
     text: tt('Önemli şeyler burada birikir: bir dizinin çıkmış bütün bölümlerini işaretleyince durumu kendiliğinden İzlendi yapılır, izlediğin bir diziye yeni bölüm gelince İzleniyor\'a alınır, yeni sezonun tarihi açıklanınca haber verilir. Zilin üstünde okunmamış sayısı yazar.'),
@@ -990,7 +868,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'diger',
-    icon: <HomeIcon />,
+    icon: <Icon name="calendar" className="h-5 w-5" />,
     title: tt('Takvim'),
     pages: ['takvim'],
     where: tt('Profil menüsü › Takvim'),
@@ -998,10 +876,11 @@ const TOPICS: Topic[] = [
     text: tt('Hangi gün ne izlediğin, ay ay takvimde: posterleriyle, bir günde ne kadar çok şey varsa o gün o kadar uzar. Dizilerde işaretlediğin bölümler de görünür; izlediğin dizilerin çıkacak bölümleri ve izleneceklerinin vizyon tarihleri de kesik çizgiyle ileriki günlerde yer alır.'),
     tips: [
       tt('Bir günün numarasına tıklayınca o gün yanda açılır; "Bu gün şunu izledim" ile arşivinden bir şeyi o güne ekleyebilirsin. Dizilerde hangi bölümleri izlediğini de seçersin.'),
-      tt('O günün listesinde her kaydın yanındaki × ile onu o günden kaldırırsın (dizilerde o gün işaretlenen bölümler de kalkar); kaydın kendisi silinmez.'),
+      tt('O günün listesinde her kaydın yanındaki çarpı düğmesiyle onu o günden kaldırırsın (dizilerde o gün işaretlenen bölümler de kalkar); kaydın kendisi silinmez.'),
       tt('Yazmadan önce en son izlediğin 4 içerik hazır durur; daha önce izlediklerin (film ya da bölüm) tarihiyle görünür ama yine de başka bir gün için eklenebilir.'),
       tt('Takvimden açtığın detay penceresinde bölüm işaretleyebilir, tekrar izleme tarihi ekleyebilirsin.'),
       tt('Yıl görünümünde bütün yıl renkli kutucuklarla görünür; en uzun serin ve şu anki serin de orada.'),
+      tt('Günlük görünümü izlediklerini bir defter gibi ay ay, gün gün alt alta sıralar: hangi gün ne izlediğin afişleriyle tek akışta okunur. Üstteki görünüm seçiminden (Ay / Yıl / Günlük) geçersin.'),
       tt('Başladığın ve bitirdiğin gün farklıysa (ör. "dün başladım, bugün bitirdim") İzleme Tarihi\'nde "Bitiş tarihi" anahtarını açıp önce başladığın, sonra bitirdiğin güne tıklarsın; takvimde başladığın gün "Başladın", bitirdiğin gün "Bitirdin" görünür.'),
       tt('Filtre ile sadece istediklerini gösterebilirsin (ör. sadece diziler).'),
       tt('İstatistikler\'deki aylık grafikte bir aya tıklayınca takvim o ayda açılır. Ana sayfadaki "Geçmiş yıllarda bugün" satırı da buradan beslenir.'),
@@ -1009,7 +888,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'diger',
-    icon: <ProfileIcon />,
+    icon: <Icon name="sun" className="h-5 w-5" />,
     title: tt('Tema, güncellemeler ve Yama Notları'),
     where: tt('Profil menüsü'),
     text: tt('Sağ üstteki profil resmine tıklayınca açılan menüden Ayarlar\'a, İstatistikler\'e, Takvim\'e, bu sayfaya ve Yama Notları\'na ulaşırsın; açık ve koyu tema arasında da buradan geçersin.'),
@@ -1022,7 +901,7 @@ const TOPICS: Topic[] = [
   // v1.26 (G12): her sayfanın "?" düğmesi kendi konusunu açar; eksik sayfaların konuları
   {
     group: 'diger',
-    icon: <GearIcon />,
+    icon: <Icon name="gear" className="h-5 w-5" />,
     title: tt('Ayarlar'),
     pages: ['ayarlar'],
     where: tt('Profil menüsü › Ayarlar'),
@@ -1035,7 +914,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'kesfet',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="bookmark" className="h-5 w-5" />,
     title: tt('Aklımda'),
     pages: ['aklimda'],
     where: tt('Profil menüsü › Aklımda · detay penceresindeki "Aklımda tut"'),
@@ -1049,7 +928,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'kesfet',
-    icon: <SearchIcon />,
+    icon: <Icon name="planet" className="h-5 w-5" />,
     title: tt('Evrenler'),
     pages: ['evrenler'],
     where: tt('Profil menüsü › Evrenler'),
@@ -1064,7 +943,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'kesfet',
-    icon: <HomeIcon />,
+    icon: <Icon name="tv" className="h-5 w-5" />,
     title: tt('Hangi aboneliği almalıyım?'),
     pages: ['abonelik'],
     where: tt('Profil menüsü › Abonelik'),
@@ -1076,7 +955,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'kesfet',
-    icon: <ProfileIcon />,
+    icon: <Icon name="users" className="h-5 w-5" />,
     title: tt('Birlikte izle'),
     pages: ['birlikte'],
     where: tt('Profil menüsü › Birlikte (Ayarlar › Ekstralar\'dan açılır)'),
@@ -1088,7 +967,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'koleksiyon',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="ticket" className="h-5 w-5" />,
     title: tt('Biletlerim'),
     pages: ['biletler'],
     where: tt('Koleksiyon › Biletlerim · detay penceresindeki "Sinemada izledim"'),
@@ -1103,7 +982,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'koleksiyon',
-    icon: <MoodFaceIcon />,
+    icon: <Icon name="cards" className="h-5 w-5" />,
     title: tt('Ödüller ve kart paketleri'),
     pages: ['oduller'],
     where: tt('Koleksiyon › Ödüller (Ayarlar › Ekstralar\'dan açılır)'),
@@ -1118,7 +997,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'koleksiyon',
-    icon: <ProfileIcon />,
+    icon: <Icon name="trophy" className="h-5 w-5" />,
     title: tt('Başarımlar'),
     pages: ['basarimlar'],
     where: tt('Profil menüsü › Başarımlar'),
@@ -1127,7 +1006,7 @@ const TOPICS: Topic[] = [
   },
   {
     group: 'koleksiyon',
-    icon: <PlayCircleIcon />,
+    icon: <Icon name="dice" className="h-5 w-5" />,
     title: tt('Oyun salonu'),
     pages: ['oyunlar'],
     where: tt('Üst menü › Oyunlar (Ayarlar › Ekstralar\'dan açılır)'),
@@ -1137,12 +1016,14 @@ const TOPICS: Topic[] = [
       tt('Ödüller açıksa oyun bitirdikçe ve rekor kırdıkça paket kazanırsın.'),
       tt('Ses varsayılan olarak kapalıdır; oyunun köşesindeki hoparlörle açarsın.'),
       tt('Telefonda "Hangisi daha yüksek?" afişleri üst ve alt yarıyı kaplar; seçtiğini ortaya doğru kaydırırsın.'),
+      tt('Şıklı oyunlarda klavyedeki 1–4 tuşlarıyla cevap verirsin; süreli sorularda kalan süre çubukla görünür.'),
+      tt('Sahneden bil rekorun da artık telefonla eşitlenir.'),
     ],
     visual: <OyunWireframe />,
   },
   {
     group: 'koleksiyon',
-    icon: <SearchIcon />,
+    icon: <Icon name="clock" className="h-5 w-5" />,
     title: tt('Flashback'),
     pages: ['flashback'],
     where: tt('Profil menüsü › Flashback'),
@@ -1187,24 +1068,9 @@ const FAQ: { q: string; a: string }[] = [
   },
 ]
 
+// v1.28: Türkçe harfsiz yazınca da bulsun ("gunluk" → "Günlük", "saglik" → "Sağlık"); iki taraf da aynı biçime indirgenir
 function norm(s: string) {
-  return s.toLocaleLowerCase('tr')
-}
-
-function CheckIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-3 w-3"
-    >
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  )
+  return searchFold(s)
 }
 
 function TopicCard({ topic, flip, highlight }: { topic: Topic; flip: boolean; highlight?: boolean }) {
@@ -1233,7 +1099,7 @@ function TopicCard({ topic, flip, highlight }: { topic: Topic; flip: boolean; hi
                     className="h-5 w-5 shrink-0 mt-px rounded-full flex items-center justify-center bg-[#00c0fa]/10"
                     style={{ color: BRAND_TEXT }}
                   >
-                    <CheckIcon />
+                    <Icon name="check" className="h-3 w-3" />
                   </span>
                   <span>{t}</span>
                 </li>

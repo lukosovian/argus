@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ratingAverage, titleText, type Board, type PropertyDef, type Row } from '../../types'
 import { resolveRole } from '../../lib/roles'
 import OptionBadge from '../OptionBadge'
 import { tt } from '../../lib/i18n'
 import Icon from '../Icon'
+import AnchoredMenu from '../AnchoredMenu'
 
 // Durum panosu (v1.26, A9): seçilen Seçim sütununun (varsayılan Durum) her seçeneği bir sütun, kayıtlar afişli kart.
 // Kartı başka sütuna sürükleyip bırakınca o kaydın değeri değişir (İzlendi'ye bırakınca bugünün tarihi eklenir, puanı
-// boşsa puan sorulur — bkz. BoardView.moveOnBoard). Filtre, arama ve sıralama tablodakiyle aynı.
+// boşsa puan sorulur — bkz. BoardView.moveOnBoard). Filtre, arama ve sıralama tablodakiyle aynı. v1.28: kartın
+// köşesindeki küçük düğmeyle sürüklemeden de taşınabiliyor (telefonda sürükleme çalışmadığı için).
 const PAGE = 40
 const EMPTY = '__bos__'
 
@@ -50,6 +52,9 @@ export default function BoardKanban({
   const [dragId, setDragId] = useState<string | null>(null)
   const [overCol, setOverCol] = useState<string | null>(null)
   const [shown, setShown] = useState<Record<string, number>>({})
+  // v1.28: sürüklemeden taşıma — kartın köşesindeki küçük düğme sütun listesini açar (dokunmatikte sürükleme yok)
+  const [moveFor, setMoveFor] = useState<string | null>(null)
+  const moveAnchor = useRef<HTMLButtonElement | null>(null)
 
   const buckets = new Map<string, Row[]>()
   for (const o of groupProp.options ?? []) buckets.set(o.id, [])
@@ -112,8 +117,8 @@ export default function BoardKanban({
                   const year = yearOf(board, row)
                   const rating = ratingOf(board, row)
                   return (
+                    <div key={row.id} className="group/kart relative">
                     <button
-                      key={row.id}
                       draggable
                       onDragStart={(e) => {
                         e.dataTransfer.effectAllowed = 'move'
@@ -141,6 +146,20 @@ export default function BoardKanban({
                         </span>
                       </span>
                     </button>
+                    <button
+                      onClick={(e) => {
+                        moveAnchor.current = e.currentTarget
+                        setMoveFor(moveFor === row.id ? null : row.id)
+                      }}
+                      aria-label={tt('Başka sütuna taşı')}
+                      title={tt('Başka sütuna taşı')}
+                      className={`absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md bg-neutral-900/80 text-neutral-400 hover:text-neutral-50 hover:bg-neutral-800 focus-visible:opacity-100 transition [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/kart:opacity-100 ${
+                        moveFor === row.id ? '!opacity-100 text-neutral-50' : ''
+                      }`}
+                    >
+                      <Icon name="more" className="h-4 w-4" />
+                    </button>
+                    </div>
                   )
                 })}
                 {col.list.length > limit && (
@@ -156,6 +175,44 @@ export default function BoardKanban({
           )
         })}
       </div>
+      {moveFor && (() => {
+        const row = rows.find((r) => r.id === moveFor)
+        if (!row) return null
+        const cur = (row.values[groupProp.id] as string | undefined) || null
+        const targets = (groupProp.options ?? []).map((o) => ({ id: o.id as string | null, opt: o }))
+        return (
+          <AnchoredMenu anchorRef={moveAnchor} align="right" width={200} onClose={() => setMoveFor(null)}>
+            <div className="py-1 rounded-xl border border-neutral-700 bg-neutral-900 shadow-xl overflow-hidden">
+              <p className="px-3 py-1.5 text-[11px] uppercase tracking-wider text-neutral-500">{tt('Taşı')}</p>
+              {targets.map(({ id, opt }) => (
+                <button
+                  key={id}
+                  disabled={id === cur}
+                  onClick={() => {
+                    setMoveFor(null)
+                    onMove(row.id, id)
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-neutral-800 disabled:opacity-40 disabled:hover:bg-transparent"
+                >
+                  <OptionBadge label={opt.label} colorIndex={opt.colorIndex} image={opt.image} />
+                  {id === cur && <Icon name="check" className="ml-auto h-3.5 w-3.5 text-neutral-400" />}
+                </button>
+              ))}
+              {cur && (
+                <button
+                  onClick={() => {
+                    setMoveFor(null)
+                    onMove(row.id, null)
+                  }}
+                  className="block w-full px-3 py-1.5 text-left text-sm italic text-neutral-400 hover:bg-neutral-800"
+                >
+                  {tt('(boş)')}
+                </button>
+              )}
+            </div>
+          </AnchoredMenu>
+        )
+      })()}
     </div>
   )
 }

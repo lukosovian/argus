@@ -355,7 +355,8 @@ export default function ShowcaseBanner({
             className="h-9 flex items-center gap-1.5 px-3 rounded-full bg-black/60 hover:bg-black/80 text-white text-sm font-medium transition"
             title={tt('Videoyu tekrar oynat')}
           >
-            <span aria-hidden>↻</span>{' '}{tt('Tekrar oynat')}
+            <Icon name="repeat" className="h-4 w-4" />
+            {tt('Tekrar oynat')}
           </button>
         </div>
       )}

@@ -7,6 +7,8 @@ import { api } from '../lib/api'
 import { onDataChanged } from '../lib/dataEvents'
 import { resolveRole } from '../lib/roles'
 import { tt, locale } from '../lib/i18n'
+import ScrollRow from './ScrollRow'
+import Icon from './Icon'
 
 // "Geçmiş yıllarda bugün" — takvimle birlikte gelen ana sayfa satırı: bugünün ayı-günü, önceki
 // yıllarda ne izlemişsin (izleme tarihi ya da bölüm işaretleri). Hiçbir şey yoksa satır hiç görünmez.
@@ -86,10 +88,10 @@ export default function OnThisDayRow({
           <h2 className={titleClass ?? 'text-xl font-semibold text-neutral-200'}>{tt('Geçmiş yıllarda bugün')}</h2>
           <span className="text-xs text-neutral-500">{dayLabel}</span>
           <button onClick={() => navigate(calendarLink(hits[0].year))} className="text-xs text-neutral-500 hover:text-[#00c0fa] transition">
-            {tt('Takvimde gör ›')}
+            {tt('Takvimde gör')} <Icon name="chevronRight" className="h-3.5 w-3.5" />
           </button>
         </div>
-        <div className="no-scrollbar flex gap-7 overflow-x-auto -mx-4 px-6 pt-4 pb-8">
+        <ScrollRow className="gap-7 -mx-4! px-6! pt-4 pb-8!" arrowTop="42%">
           {hits.map(({ row, year, episodes }, i) => {
             const title = titleProp ? titleText(titleProp, row.values[titleProp.id]) : ''
             const image = [coverProp, bannerProp, posterProp].map((p) => (p ? (row.values[p.id] as string) : '')).find(Boolean) ?? ''
@@ -129,7 +131,7 @@ export default function OnThisDayRow({
               </div>
             )
           })}
-        </div>
+        </ScrollRow>
       </div>
     )
   }
@@ -142,7 +144,7 @@ export default function OnThisDayRow({
           onClick={() => navigate(calendarLink(hits[0].year))}
           className="text-xs text-neutral-500 hover:text-[#00c0fa] transition"
         >
-          {tt('Takvimde gör ›')}
+          {tt('Takvimde gör')} <Icon name="chevronRight" className="h-3.5 w-3.5" />
         </button>
       </div>
       <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">

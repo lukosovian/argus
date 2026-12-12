@@ -1,3 +1,4 @@
+import { resolveRole } from '../lib/roles'
 import { useState, useRef } from 'react'
 import { useEscape } from '../hooks/useEscape'
 import { useDialogFocus } from '../hooks/useDialogFocus'
@@ -6,6 +7,8 @@ import type { Board, PropertyValue, Row } from '../types'
 import PropertyValueInput from './PropertyValueInput'
 import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 import { tt } from '../lib/i18n'
+import { useToast } from '../hooks/useToast'
+import ModalClose from './ModalClose'
 
 export default function RowEditorModal({
   board,
@@ -28,8 +31,23 @@ export default function RowEditorModal({
   const [values, setValues] = useState<Record<string, PropertyValue>>(row?.values ?? {})
   const [saving, setSaving] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
+  const { confirm, notify } = useToast()
+  // v1.28 (P2): açılıştaki değerler — değişiklik varken dışarı tıklama/Esc formu sessizce kapatmasın
+  const initial = useRef(JSON.stringify(row?.values ?? {}))
+  const asking = useRef(false)
   useDialogFocus(dialogRef)
-  useEscape(true, onClose)
+  useEscape(true, () => void requestClose())
+
+  async function requestClose() {
+    if (asking.current) return
+    if (JSON.stringify(values) !== initial.current) {
+      asking.current = true
+      const ok = await confirm({ message: tt('Kaydedilmemiş değişiklikler var, çıkılsın mı?'), confirmLabel: tt('Çık'), cancelLabel: tt('Düzenlemeye dön'), tone: 'danger' })
+      asking.current = false
+      if (!ok) return
+    }
+    onClose()
+  }
 
   function update(propertyId: string, v: PropertyValue) {
     setValues((prev) => ({ ...prev, [propertyId]: v }))
@@ -37,8 +55,15 @@ export default function RowEditorModal({
 
   async function handleSave() {
     setSaving(true)
-    await onSave(values)
-    setSaving(false)
+    // P2: kaydetme hata verirse düğme "Kaydediliyor..."da takılı kalmasın
+    try {
+      await onSave(values)
+      initial.current = JSON.stringify(values)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : tt('Kaydedilemedi.'), 'danger')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const titleProp = board.properties.find((p) => p.id === board.titlePropertyId)
@@ -48,8 +73,8 @@ export default function RowEditorModal({
   return (
     <div
       ref={dialogRef} role="dialog" aria-modal="true" aria-label={row ? tt('Kaydı Düzenle') : tt('Yeni Kayıt')}
-      className={MOBILE ? 'fixed inset-0 z-[70] bg-neutral-950 overflow-y-auto' : 'fixed inset-0 z-40 bg-black/60 flex items-start justify-center overflow-y-auto py-10 px-4'}
-      onClick={onClose}
+      className={MOBILE ? 'fixed inset-0 z-[70] bg-neutral-950 overflow-y-auto' : 'fixed inset-0 z-50 bg-black/60 flex items-start justify-center overflow-y-auto py-10 px-4'}
+      onClick={() => void requestClose()}
       style={MOBILE ? { paddingTop: 'env(safe-area-inset-top)' } : undefined}
     >
       {/* Telefonda tam ekran form (arşivde tablo hücreleri olmadığı için veri buradan girilir) */}
@@ -59,16 +84,15 @@ export default function RowEditorModal({
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-neutral-50">{row ? tt('Kaydı Düzenle') : tt('Yeni Kayıt')}</h2>
-          <button onClick={onClose} className="text-neutral-500 hover:text-neutral-300 text-xl leading-none">
-            ×
-          </button>
+          <ModalClose onClick={() => void requestClose()} />
         </div>
 
         <div className={MOBILE ? 'space-y-4' : 'space-y-4 max-h-[65vh] overflow-y-auto pr-1'}>
           {titleProp && (
             <div>
               <label className={labelClass}>{titleProp.name}</label>
-              <PropertyValueInput property={titleProp} value={values[titleProp.id]} onChange={(v) => update(titleProp.id, v)} />
+              {/* A8: imleç başlık alanında başlasın (eskiden en alttaki seçim alanına düşüyordu) */}
+              <PropertyValueInput property={titleProp} value={values[titleProp.id]} onChange={(v) => update(titleProp.id, v)} autoFocus />
             </div>
           )}
           {titleOnly && <p className="text-xs text-neutral-500">{tt('Adını yazıp kaydet — afiş, tür, oyuncular gibi bilgiler TMDB\'den kendiliğinden gelir.')}</p>}
@@ -79,6 +103,7 @@ export default function RowEditorModal({
                 property={p}
                 value={values[p.id]}
                 onChange={(v) => update(p.id, v)}
+                noFuture={p.id === resolveRole(board, 'izlemeTarihi')?.id}
                 onAddOption={
                   p.type === 'select' || p.type === 'multiselect' ? (label) => onAddOption(p.id, label) : undefined
                 }

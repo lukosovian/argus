@@ -43,34 +43,14 @@ import { tt, ttx } from '../lib/i18n'
 import EmptyState from '../components/EmptyState'
 import PageSkeleton from '../components/Skeleton'
 import Icon, { IconText } from '../components/Icon'
-
-function ChevronDownIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-4 w-4"
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-3.5 w-3.5">
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  )
-}
+import ScrollRow from '../components/ScrollRow'
 
 // Dikey (landscape=false) kartlarda hover'da büyüme oranı — MoodCard'daki AYNI değerler
 // (144 -> 320, bkz. MoodRow.tsx), `fill` modunda (Izgara'daki "Tümü") gerçek hücre genişliği
 // sabit olmadığından bu ORAN, ölçülen dinlenme genişliğine uygulanıyor.
+// Ana Sayfa Ayarları › Görünüm (v1.28, A1: "Ayarlara Git" eskiden Veritabanı sekmesini açıyordu)
+const HOME_SETTINGS_URL = '/arsivlerim?sekme=ana-sayfa&alt=gorunum'
+
 const REST_CARD_WIDTH = 144
 const HOVER_CARD_WIDTH = 320
 
@@ -93,6 +73,7 @@ export function HomeCard({
   fill,
   width,
   showInfoAlways,
+  highlighted,
 }: {
   board: Board
   row: Row
@@ -112,8 +93,13 @@ export function HomeCard({
   // "Bilgileri her zaman göster" açıksa meta şeridi (Durum/Kategori/yıl) fareyle üzerine
   // gelmeden de görünür — varsayılan kapalı (kullanıcı "default olarak kapalı getir" dedi).
   showInfoAlways?: boolean
+  // v1.28 (N2): genel aramada ok tuşlarıyla seçili sonuç — çerçeveyle vurgulanır ve görünür alana kayar
+  highlighted?: boolean
 }) {
   const [hovering, setHovering] = useState(false)
+  // v1.28 (H8): kart klavyeyle (Tab) odaklanınca bilgi şeridi de görünsün — eskiden sadece fareyle geliyordu.
+  // Fareyle tıklamada (:focus-visible değil) açılmaz; kart büyümez, sadece şerit belirir.
+  const [keyFocus, setKeyFocus] = useState(false)
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   // Hangi kenardan büyüyeceği artık dizideki KONUMUNA değil, o anki EKRAN konumuna göre
@@ -131,6 +117,10 @@ export function HomeCard({
       if (hoverTimer.current) clearTimeout(hoverTimer.current)
     }
   }, [])
+
+  useEffect(() => {
+    if (highlighted) buttonRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [highlighted])
 
   // İmleç bir kartın üzerinden geçerken (kaydırırken ya da sıradaki kartlara giderken) her
   // seferinde anında büyümesin diye, sadece 1 saniye kıpırdamadan durulursa büyüsün.
@@ -215,7 +205,9 @@ export function HomeCard({
   // detay penceresindeki gibi görsel üstte, bilgiler onun altında, üst üste binmeden.
   return (
     <div
-      className={`relative ${fill ? 'w-full' : 'shrink-0'} ${landscape ? 'aspect-video' : 'aspect-[2/3]'}`}
+      className={`relative ${fill ? 'w-full' : 'shrink-0'} ${landscape ? 'aspect-video' : 'aspect-[2/3]'} ${
+        highlighted ? 'rounded-lg ring-2 ring-[#00c0fa] ring-offset-2 ring-offset-neutral-950' : ''
+      }`}
       style={fill ? undefined : { width: restPxWidth }}
     >
       <button
@@ -226,13 +218,15 @@ export function HomeCard({
         data-argus-board={MOBILE ? board.id : undefined}
         onMouseEnter={MOBILE ? undefined : handleMouseEnter}
         onMouseLeave={MOBILE ? undefined : handleMouseLeave}
+        onFocus={MOBILE ? undefined : (e) => setKeyFocus(e.currentTarget.matches(':focus-visible'))}
+        onBlur={MOBILE ? undefined : () => setKeyFocus(false)}
         style={{
           ...(hovering ? gradientBorderStyle('#262626') : {}),
           ...(widthMorph && hovering ? { width: hoverWidth, ...morphAnchorStyle } : {}),
         }}
         className={`absolute top-0 text-left rounded-lg bg-neutral-800 border-[1.5px] border-transparent transition-all duration-200 ${
           widthMorph && hovering ? '' : 'left-0 w-full'
-        } ${!widthMorph ? originClass : ''} ${hovering ? 'z-20 shadow-2xl' : ''} ${!widthMorph && hovering ? 'scale-[1.55]' : ''}`}
+        } ${!widthMorph ? originClass : ''} ${hovering ? 'z-20 shadow-2xl' : keyFocus ? 'z-20' : ''} ${!widthMorph && hovering ? 'scale-[1.55]' : ''}`}
       >
         <div
           className="relative w-full rounded-lg overflow-hidden bg-neutral-800 transition-all duration-200"
@@ -268,7 +262,7 @@ export function HomeCard({
             biri tek satır geliyo... biri biraz uzun biri biraz kısa duruyo" dedi, özellikle
             "her zaman göster" açıkken (kartlar sabit durduğu için fark sürekli görünür oluyor)
             önemli, ama hover'daki (geçici) haliyle de aynı tutarlılık için genel geçerli. */}
-        {(hovering || showInfoAlways) && (
+        {(hovering || showInfoAlways || keyFocus) && (
           <div className="bg-neutral-900 rounded-b-lg px-2.5 py-2 flex items-center justify-between gap-1">
             {meta.length > 0 ? (
               <p className="text-[14px] font-bold text-neutral-400 line-clamp-2 leading-tight min-h-[2.4em]"><IconText text={meta.join(' • ')} /></p>
@@ -282,7 +276,7 @@ export function HomeCard({
                 className="h-7 w-7 flex items-center justify-center rounded-full text-white"
                 title={tt('Daha fazla bilgi')}
               >
-                <ChevronDownIcon />
+                <Icon name="chevronDown" className="h-4 w-4" />
               </span>
             </span>
           </div>
@@ -422,7 +416,7 @@ function CardAklimdaToggle({ boardId, rowId, title }: { boardId: string; rowId: 
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && toggle(e)}
       title={inList ? tt('Aklımdan çıkar') : tt('Aklımda tut')}
       className={`h-7 w-7 flex items-center justify-center rounded-full border-[1.5px] transition ${
-        inList ? 'border-violet-400 bg-violet-500/25 text-violet-200' : 'border-neutral-500 text-neutral-200 hover:border-white hover:text-white'
+        inList ? 'border-violet-400 bg-violet-500/25 text-violet-200' : 'border-neutral-500 text-neutral-200 hover:border-neutral-50 hover:text-neutral-50'
       }`}
     >
       <Icon name="bookmark" className="h-3.5 w-3.5" />
@@ -564,38 +558,6 @@ function pickAutoFill(board: Board, shuffled: AutoFillCandidate[], count: number
   return out
 }
 
-function ChevronLeftIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-8 w-8"
-    >
-      <path d="m15 6-6 6 6 6" />
-    </svg>
-  )
-}
-
-function ChevronRightIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-8 w-8"
-    >
-      <path d="m9 6 6 6-6 6" />
-    </svg>
-  )
-}
-
 function HomeRow({
   title,
   board,
@@ -663,10 +625,10 @@ function HomeRow({
           <button
             onClick={() => scroll(-1)}
             title={tt('Sola kaydır')}
-            className="absolute left-1 top-1/2 -translate-y-1/2 z-10 text-white opacity-0 group-hover/row:opacity-100 hover:scale-110 transition"
+            className="absolute left-1 top-1/2 -translate-y-1/2 z-10 text-white opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:scale-110 transition"
             style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.9))' }}
           >
-            <ChevronLeftIcon />
+            <Icon name="chevronLeft" className="h-8 w-8" />
           </button>
         )}
         {/* Kart üzerine gelince 1.55 kat büyüyor (bkz. HomeCard); en baştaki/sondaki kartlar
@@ -694,10 +656,10 @@ function HomeRow({
           <button
             onClick={() => scroll(1)}
             title={tt('Sağa kaydır')}
-            className="absolute right-1 top-1/2 -translate-y-1/2 z-10 text-white opacity-0 group-hover/row:opacity-100 hover:scale-110 transition"
+            className="absolute right-1 top-1/2 -translate-y-1/2 z-10 text-white opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:scale-110 transition"
             style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.9))' }}
           >
-            <ChevronRightIcon />
+            <Icon name="chevronRight" className="h-8 w-8" />
           </button>
         )}
       </div>
@@ -739,7 +701,8 @@ function TopRatedRow({
         <h2 className={titleClass}>{ttx('Arşivindeki En İyi {0}', top.length)}</h2>
         <span className="text-xs text-neutral-500">{tt('verdiğin puana göre')}</span>
       </div>
-      <div className="no-scrollbar flex gap-2 overflow-x-auto -mx-4 px-4 pt-2 pb-3">
+      {/* v1.28 (H1): yan oklu ortak şerit; büyüyen afişin gölgesi kırpılmasın diye eski pay korunuyor */}
+      <ScrollRow className="gap-2 -mx-4! px-4! pt-2 pb-3!" arrowTop="55%">
         {top.map(({ r, avg }, i) => {
           const img = (posterProp && (r.values[posterProp.id] as string)) || (coverProp && (r.values[coverProp.id] as string)) || ''
           const name = titleProp ? titleText(titleProp, r.values[titleProp.id]) : ''
@@ -773,7 +736,7 @@ function TopRatedRow({
             </button>
           )
         })}
-      </div>
+      </ScrollRow>
     </div>
   )
 }
@@ -1034,7 +997,8 @@ export default function AnaSayfa() {
             : tt('Henüz bir arşivin yok — burada bir şey göstermeden önce en az bir arşiv oluşturman lazım.')
         }
       >
-        <Link to="/arsivlerim" style={primaryButtonStyle} className={`text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON}`}>
+        {/* v1.28 (A1): metin "Ana Sayfa Ayarları → Görünüm" diyordu ama düğme Veritabanı sekmesini açıyordu */}
+        <Link to={hasAnyBoard ? HOME_SETTINGS_URL : '/arsivlerim'} style={primaryButtonStyle} className={`text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON}`}>
           {hasAnyBoard ? tt('Ayarlara Git') : tt('Arşiv Oluştur')}
         </Link>
       </EmptyState>
@@ -1046,6 +1010,10 @@ export default function AnaSayfa() {
     return (
       <div className="px-4 py-16 text-center">
         <p className="text-neutral-500 text-sm">{tt('Seçili arşiv bulunamadı, Ana Sayfa Ayarları\'ndan tekrar seç.')}</p>
+        {/* v1.28 (A1): ayara giden düğme yoktu, kullanıcı yolu kendisi bulmak zorundaydı */}
+        <Link to={HOME_SETTINGS_URL} style={primaryButtonStyle} className={`inline-block mt-4 text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON}`}>
+          {tt('Ayarlara Git')}
+        </Link>
       </div>
     )
   }
@@ -1098,10 +1066,11 @@ export default function AnaSayfa() {
         {/* adHocFilter kendi başlığını (oyuncu fotoğrafı/adıyla) yukarıda zaten gösteriyor —
             burada sadece isimli bir "bölüm" sayfasındaysak (activeSection) HomeRow'un eskiden
             gösterdiği başlığı kaybetmeyelim diye tekrar ediyoruz. */}
-        {activeSection && <h2 className="text-xl font-semibold text-neutral-200 mb-2">{sectionTitle}</h2>}
+        {/* v1.28 (N4): başlık da kartlar da ana sayfa ayarlarını (satır başlığı boyutu, bilgileri her zaman göster) izliyor */}
+        {activeSection && <h2 className={`${titleClass} mb-2`}>{sectionTitle}</h2>}
         <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${landscape ? '15rem' : '8.5rem'}, 1fr))` }}>
           {displayRows.map((row) => (
-            <HomeCard key={row.id} board={board} row={row} landscape={landscape} fill onOpenDetail={setDetailRow} />
+            <HomeCard key={row.id} board={board} row={row} landscape={landscape} fill onOpenDetail={setDetailRow} showInfoAlways={showInfoAlways} />
           ))}
         </div>
       </div>
@@ -1367,7 +1336,7 @@ export default function AnaSayfa() {
                 onClick={clearAdHocFilter}
                 className="inline-flex items-center gap-1.5 text-sm text-neutral-400 hover:text-neutral-50 border border-neutral-800 hover:border-neutral-600 rounded-lg px-3 py-1.5 transition"
               >
-                <CloseIcon />
+                <Icon name="close" className="h-3.5 w-3.5" />
                 {filterReturn?.returnTo ? tt('Filtreyi Kaldır ve Geri Dön') : tt('Filtreyi Kaldır')}
               </button>
             </div>

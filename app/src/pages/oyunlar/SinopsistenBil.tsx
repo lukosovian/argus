@@ -3,9 +3,8 @@ import { useArchive } from './useArchive'
 import { fold, preferWatched, sfx, shuffle, wrongOptions, type GameItem } from '../../lib/games'
 import { tt } from '../../lib/i18n'
 import PageSkeleton from '../../components/Skeleton'
-import EmptyState from '../../components/EmptyState'
 import Icon from '../../components/Icon'
-import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG } from '../../components/oyun/GameShell'
+import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG, NEXT_BTN, GameEmpty, TimeBar, useChoiceKeys } from '../../components/oyun/GameShell'
 
 // G2 Sinopsisten bil (v1.24): arşivdeki sinopsis gelir; yapımın adı, oyuncular ve özel isimler karartılır. Karartılan
 // kelimeler süre geçtikçe tek tek açılır; ne kadar erken bilirsen o kadar puan. İnternet gerekmez.
@@ -94,6 +93,8 @@ export default function SinopsistenBil() {
     if (phase === 'play' && q && !chosen && elapsed >= TIME) answer('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsed])
+  // 1–4 tuşlarıyla cevap (v1.28)
+  useChoiceKeys(phase === 'play' && Boolean(q) && !chosen, q?.opts.length ?? 0, (i) => q && answer(q.opts[i].id))
   function answer(id: string) {
     if (!q || chosen) return
     clearInterval(timer.current ?? undefined)
@@ -116,7 +117,7 @@ export default function SinopsistenBil() {
   }
 
   if (loading) return <PageSkeleton />
-  if (items.length < 4) return <EmptyState art="kayit" title={tt('Yeterli sinopsis yok')} text={tt('En az 4 yapımında sinopsis olmalı (TMDB\'den Doldur ile gelir).')} />
+  if (items.length < 4) return <GameEmpty title={tt('Yeterli sinopsis yok')} text={tt('En az 4 yapımında sinopsis olmalı (TMDB\'den Doldur ile gelir).')} />
 
   // Süre geçtikçe karartılan kelimeler açılır (son 5 saniyede hepsi değil, yarısı)
   const revealN = q ? Math.floor((Math.min(elapsed, TIME) / TIME) * q.order.length * 0.6) : 0
@@ -157,9 +158,7 @@ export default function SinopsistenBil() {
                   )}
                 </p>
               </div>
-              <div className="mt-2 h-1.5 rounded-full bg-neutral-800 overflow-hidden">
-                <div className="h-full rounded-full" style={{ width: `${Math.max(0, 100 - (elapsed / TIME) * 100)}%`, background: 'linear-gradient(90deg,#015eea,#00c0fa)' }} />
-              </div>
+              <TimeBar left={chosen ? 0 : 1 - elapsed / TIME} className="mt-2" />
               <p className="text-xs text-neutral-500 mt-2">
                 {round + 1}/{qs.length}
               </p>
@@ -187,9 +186,9 @@ export default function SinopsistenBil() {
                   {q.ans.poster && <img src={q.ans.poster} alt="" className="h-20 w-14 rounded-lg object-cover" />}
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm font-bold ${chosen === q.ans.id ? 'text-emerald-300' : 'text-rose-300'}`}>{chosen === q.ans.id ? tt('Doğru!') : chosen === '-' ? tt('Süre bitti') : tt('Yanlış')}</p>
-                    <p className="font-bold text-white truncate">{q.ans.title}</p>
+                    <p className="font-bold text-neutral-50 truncate">{q.ans.title}</p>
                   </div>
-                  <button onClick={next} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-black">
+                  <button onClick={next} className={NEXT_BTN} style={PRIMARY_BG}>
                     {round + 1 >= qs.length ? tt('Sonuçlar') : tt('Sonraki')}
                   </button>
                 </div>

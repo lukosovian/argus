@@ -5,14 +5,14 @@ import { useRows } from '../hooks/useRows'
 import { useProfiles } from '../hooks/useProfiles'
 import { useAklimda } from '../hooks/useAklimda'
 import { useToast } from '../hooks/useToast'
-import { fold, sfx, shuffle, useGamePool, wrongOptions, type GameItem } from '../lib/games'
+import { fold, readRecord as readStoreRecord, saveRecord as saveStoreRecord, sfx, shuffle, useGameData, useGamePool, wrongOptions, type GameItem } from '../lib/games'
+import { CHIP_OFF, CHIP_ON } from '../lib/theme'
 import { tt, ttx } from '../lib/i18n'
 import { useReducedMotion } from '../lib/reducedMotion'
 import PageSkeleton from '../components/Skeleton'
-import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import RowDetailModal from '../components/RowDetailModal'
-import { FinishInfo, GameShell, useFinish, type Finish } from '../components/oyun/GameShell'
+import { FinishInfo, GameEmpty, GameShell, NEXT_BTN, PRIMARY_BG, useFinish, type Finish } from '../components/oyun/GameShell'
 
 // Sahneden bil (v1.23.4; v1.23.5'te gerçek sahnelerle yeniden yapıldı). Arşivindeki yapımların TMDB'deki yazısız film
 // kareleri gelir (bkz. server POST /sahneler); hangi yapım olduğunu bulursun.
@@ -65,12 +65,20 @@ function recordKey(pid: string, s: Settings) {
   if (p) return `argus_sahne_rekor_${pid}${p === 'normal' ? '' : '_' + p}`
   return `argus_sahne_rekor_${pid}_ozel_${s.rounds}-${s.time}-${s.opts}-${[...s.fx].sort().join('.')}`
 }
+// v1.28: rekor sadece bu cihazın hafızasındaydı (telefona gitmiyordu). Artık öbür oyunların rekorları gibi profilin
+// oyun deposuna da yazılıyor (lib/games, telefonla eşitlenir). Depodaki ad: "sahne" + ayar eki (eski anahtarın devamı).
+// Okurken ikisinin büyüğü alınır, eski cihazdaki rekorlar kaybolmasın.
+function sahneStoreKey(pid: string, s: Settings) {
+  return 'sahne' + recordKey(pid, s).slice(`argus_sahne_rekor_${pid}`.length)
+}
 function readRecord(pid: string, s: Settings) {
+  let local = 0
   try {
-    return Number(localStorage.getItem(recordKey(pid, s)) ?? 0) || 0
+    local = Number(localStorage.getItem(recordKey(pid, s)) ?? 0) || 0
   } catch {
-    return 0
+    /* localStorage yok */
   }
+  return Math.max(local, readStoreRecord(pid, sahneStoreKey(pid, s)))
 }
 
 interface Question {
@@ -157,6 +165,7 @@ export default function SahnedenBil() {
   const ak = useAklimda()
   const { notify } = useToast()
   const finishGame = useFinish('sahne')
+  useGameData(profiles.map((p) => p.id)) // depodaki (telefonda kırılan) rekorlar gelince yeniden çiz
 
   const [set, setSet] = useState<Settings>(() => {
     try {
@@ -348,6 +357,7 @@ export default function SahnedenBil() {
       } catch {
         /* önemsiz */
       }
+      saveStoreRecord(pid, sahneStoreKey(pid, set), sc)
       return true
     })
     setFin(f)
@@ -395,12 +405,12 @@ export default function SahnedenBil() {
   })
 
   if (loading || !board) return <PageSkeleton />
-  if (all.length < 4) return <EmptyState art="kayit" title={tt('Oynamak için yeterli yapım yok')} text={tt('Arşivinde en az 4 yapım olmalı.')} />
+  if (all.length < 4) return <GameEmpty title={tt('Oynamak için yeterli yapım yok')} text={tt('Arşivinde en az 4 yapım olmalı.')} />
 
   const preset = presetOf(set)
   const records = profiles.map((p) => ({ p, s: readRecord(p.id, set) })).sort((a, b) => b.s - a.s)
   const scene = q?.scenes[Math.min(sceneIdx, q.scenes.length - 1)]
-  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-semibold transition ${on ? 'border-[#00c0fa] bg-[#00c0fa]/12 text-white' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`
+  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-semibold transition ${on ? CHIP_ON : CHIP_OFF}`
   const opt = <T,>(label: string, val: T, cur: T, onPick: (v: T) => void) => (
     <button key={label} onClick={() => onPick(val)} className={chip(val === cur)}>
       {label}
@@ -588,7 +598,7 @@ export default function SahnedenBil() {
                     <p className="text-2xl font-black text-white truncate">{q.ans.title}</p>
                     {q.ans.year && <p className="text-sm text-neutral-300">{q.ans.year}</p>}
                   </div>
-                  <button onClick={nextRound} className="shrink-0 rounded-full bg-white px-5 py-2 text-sm font-bold text-black hover:bg-white/85 transition">
+                  <button onClick={nextRound} className={`shrink-0 ${NEXT_BTN}`} style={PRIMARY_BG}>
                     {round + 1 >= qs.length || (!set.rounds && lives <= 0) ? tt('Sonuçlar') : tt('Sonraki')}
                   </button>
                 </div>
@@ -662,7 +672,7 @@ export default function SahnedenBil() {
               </div>
             )}
             {!chosen && q.scenes.length > sceneIdx + 1 && (
-              <button onClick={() => setSceneIdx((n) => n + 1)} className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-700 px-4 py-2.5 text-sm text-neutral-300 hover:border-neutral-500 hover:text-white transition">
+              <button onClick={() => setSceneIdx((n) => n + 1)} className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-700 px-4 py-2.5 text-sm text-neutral-300 hover:border-neutral-500 hover:text-neutral-50 transition">
                 <Icon name="film" className="h-4 w-4" />
                 {tt('Başka sahne (puan yarıya iner)')}
               </button>
@@ -709,7 +719,7 @@ export default function SahnedenBil() {
                     <button onClick={() => setDetail(r.q.ans)} className="relative block w-full aspect-video" title={r.q.ans.title}>
                       <img src={r.scene} alt="" className="h-full w-full object-cover" />
                       <span className={`absolute bottom-1 right-1 h-5 w-5 rounded-full flex items-center justify-center text-white ${r.ok ? 'bg-emerald-500' : 'bg-rose-500'}`}>
-                        {r.ok ? <Icon name="check" className="h-3 w-3" /> : <span className="text-[11px] font-bold leading-none">×</span>}
+                        <Icon name={r.ok ? 'check' : 'close'} className="h-3 w-3" />
                       </span>
                     </button>
                     <div className="px-2 py-1.5">
@@ -727,7 +737,10 @@ export default function SahnedenBil() {
                           }}
                           className="text-[11px] text-[#7fdcff] hover:underline disabled:text-neutral-500 disabled:no-underline"
                         >
-                          {inAk ? tt('Aklımda ✓') : tt('+ Aklımda\'ya ekle')}
+                          <span className="inline-flex items-center gap-1">
+                            <Icon name={inAk ? 'check' : 'plus'} className="h-3 w-3" />
+                            {inAk ? tt('Aklımda') : tt('Aklımda\'ya ekle')}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -740,7 +753,7 @@ export default function SahnedenBil() {
                 <Icon name="repeat" className="h-4 w-4" />
                 {tt('Tekrar oyna')}
               </button>
-              <button onClick={() => setPhase('menu')} className="text-sm rounded-full px-4 py-2.5 border border-neutral-700 text-neutral-300 hover:text-white transition">
+              <button onClick={() => setPhase('menu')} className="text-sm rounded-full px-4 py-2.5 border border-neutral-700 text-neutral-300 hover:text-neutral-50 transition">
                 {tt('Ayarları değiştir')}
               </button>
             </div>

@@ -4,6 +4,7 @@ import { useRows } from '../../hooks/useRows'
 import { resolveRole } from '../../lib/roles'
 import { STATUS_STYLE, statusKeyOf } from '../../lib/statusTone'
 import { tt, ttx } from '../../lib/i18n'
+import Icon from '../Icon'
 
 // Ayarlar › Arşivler'deki arşiv kartı (v1.23.3, öneri Y1): üstte arşive son eklenenlerin görselleri, altında
 // kayıt/sütun sayısı ve durumların dağılımı. Kayıtlar gelmeden de (ya da arşiv boşken) sade hâli görünür.
@@ -56,11 +57,13 @@ export default function ArchiveCard({ board, onHome, onDelete }: { board: Board;
           )}
           <button
             onClick={onDelete}
-            className="ml-auto text-neutral-600 hover:text-rose-400 text-xs opacity-0 group-hover:opacity-100 transition shrink-0"
+            // v1.28: eskiden sadece fareyle üstüne gelince görünüyordu; telefonda/dokunmatikte hiç görünmüyordu.
+            // Artık dokunmatikte hep görünür, klavyeyle odaklanınca da çıkar.
+            className="ml-auto text-neutral-600 hover:text-rose-400 focus-visible:text-rose-400 text-xs opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0"
           >
             {tt('Sil')}
           </button>
-          <span className="text-neutral-600 group-hover:text-[#00c0fa] transition shrink-0">→</span>
+          <Icon name="chevronRight" className="h-4 w-4 text-neutral-600 group-hover:text-[#00c0fa] transition shrink-0" />
         </span>
         <span className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-neutral-400">
           {rows.length > 0 && <span className="rounded-full border border-neutral-800 px-2 py-0.5">{ttx('{0} kayıt', rows.length)}</span>}

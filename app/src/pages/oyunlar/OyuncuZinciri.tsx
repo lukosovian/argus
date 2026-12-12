@@ -3,9 +3,8 @@ import { useArchive } from './useArchive'
 import { sfx, shuffle, type GameItem } from '../../lib/games'
 import { tt, ttx } from '../../lib/i18n'
 import PageSkeleton from '../../components/Skeleton'
-import EmptyState from '../../components/EmptyState'
 import Icon from '../../components/Icon'
-import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG } from '../../components/oyun/GameShell'
+import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG, NEXT_BTN, GameEmpty } from '../../components/oyun/GameShell'
 
 // G4 Oyuncu zinciri (v1.24): iki oyuncu verilir; arşivindeki yapımlar üzerinden birini öbürüne bağla: oyuncu → ortak
 // yapım → oyuncu → … Bağlantılar arşivin Oyuncular sütunundan. En kısa yolu bulan çok puan alır; "Pes et" en kısa yolu
@@ -175,7 +174,7 @@ export default function OyuncuZinciri() {
   }
 
   if (loading) return <PageSkeleton />
-  if (starters.length < 6) return <EmptyState art="kayit" title={tt('Yeterli oyuncu bilgisi yok')} text={tt('Bu oyun arşivdeki Oyuncular sütunuyla oynanır; TMDB\'den Doldur ile oyuncular gelir.')} />
+  if (starters.length < 6) return <GameEmpty title={tt('Yeterli oyuncu bilgisi yok')} text={tt('Bu oyun arşivdeki Oyuncular sütunuyla oynanır; TMDB\'den Doldur ile oyuncular gelir.')} />
 
   const best = target && state === 'lost' ? shortest(g, target.a.id, target.b.id) : null
   return (
@@ -218,10 +217,10 @@ export default function OyuncuZinciri() {
             </div>
           </div>
           {/* zincir */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
             {chain.map((x, i) => (
               <div key={i} className="flex items-center gap-1.5">
-                {i > 0 && <span className="text-neutral-600 font-black">→</span>}
+                {i > 0 && <Icon name="chevronRight" className="h-4 w-4 text-neutral-600" />}
                 <Node x={x} small />
               </div>
             ))}
@@ -256,8 +255,9 @@ export default function OyuncuZinciri() {
                 </>
               )}
               <div className="flex gap-2 mt-4">
-                <button onClick={undo} disabled={chain.length <= 1} className="text-sm rounded-full px-4 py-1.5 border border-neutral-700 text-neutral-300 disabled:opacity-40">
-                  ↶ {tt('Geri al')}
+                <button onClick={undo} disabled={chain.length <= 1} className="inline-flex items-center gap-1.5 text-sm rounded-full px-4 py-1.5 border border-neutral-700 text-neutral-300 disabled:opacity-40">
+                  <Icon name="chevronLeft" className="h-4 w-4" />
+                  {tt('Geri al')}
                 </button>
                 <button onClick={giveUp} className="text-sm rounded-full px-4 py-1.5 border border-dashed border-neutral-700 text-neutral-400 hover:text-neutral-100">
                   {tt('Pes et')}
@@ -270,16 +270,16 @@ export default function OyuncuZinciri() {
                 {state === 'win' ? (steps === target.best ? <span className="inline-flex items-center gap-1.5"><Icon name="target" className="h-4 w-4" />{tt('En kısa yoldan buldun!')}</span> : tt('Bağladın! ({0} yapımda)', steps)) : tt('Olmadı. En kısa yol şuydu:')}
               </p>
               {best && (
-                <div className="flex items-center gap-1.5 overflow-x-auto">
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
                   {best.map((x, i) => (
                     <div key={i} className="flex items-center gap-1.5">
-                      {i > 0 && <span className="text-neutral-600 font-black">→</span>}
+                      {i > 0 && <Icon name="chevronRight" className="h-4 w-4 text-neutral-600" />}
                       <Node x={x} small />
                     </div>
                   ))}
                 </div>
               )}
-              <button onClick={next} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-black">
+              <button onClick={next} className={NEXT_BTN} style={PRIMARY_BG}>
                 {round + 1 >= ROUNDS ? tt('Sonuçlar') : tt('Sonraki tur')}
               </button>
             </div>

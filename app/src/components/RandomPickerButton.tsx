@@ -632,6 +632,13 @@ export default function RandomPickerButton({ hideButton = false }: { hideButton?
           sorun GlobalSearch'te de bu yüzden portal ile çözülmüştü). */}
       {createPortal(
         <>
+          {/* v1.28 (P4): açılırken veriler gelene kadar ekran boş kalmasın — dönen halka */}
+          {phase === 'idle' && loading && (
+            <div role="status" aria-live="polite" className="fixed inset-0 z-[60] bg-neutral-950/90 flex flex-col items-center justify-center gap-3">
+              <span className="h-10 w-10 rounded-full border-[3px] border-[#00c0fa] border-t-transparent animate-spin" />
+              <span className="text-sm text-neutral-300">{tt('Hazırlanıyor…')}</span>
+            </div>
+          )}
           {phase !== 'idle' && (
             <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={tt('Ne İzlesem?')} className="fixed inset-0 z-[60] bg-neutral-950/95 overflow-hidden">
               {/* Ortada marka renginde hafif bir parıltı — posterler onun üstünde dağılıyor. */}
@@ -661,7 +668,7 @@ export default function RandomPickerButton({ hideButton = false }: { hideButton?
                     aria-label={tt('Ne İzlesem nasıl çalışır?')}
                     className="h-9 w-9 flex items-center justify-center rounded-full border border-neutral-600 text-neutral-300 bg-neutral-900/80 hover:border-[#00c0fa] hover:text-[#00c0fa] text-sm font-semibold transition"
                   >
-                    ?
+                    <Icon name="help" className="h-4 w-4" />
                   </Link>
                 )}
                 {phase === 'result' && (
@@ -678,9 +685,10 @@ export default function RandomPickerButton({ hideButton = false }: { hideButton?
                   <button
                     onClick={() => handleClick(true)}
                     disabled={loading}
-                    className="text-sm font-medium rounded-full px-4 py-2 border border-[#00c0fa] text-[#00c0fa] bg-neutral-900/80 hover:bg-[#00c0fa] hover:text-black transition disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium rounded-full px-4 py-2 border border-[#00c0fa] text-[#00c0fa] bg-neutral-900/80 hover:bg-[#00c0fa] hover:text-black transition disabled:opacity-50"
                   >
-                    {tt('↻ Tekrar getir')}
+                    <Icon name="refresh" className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                    {loading ? tt('Getiriliyor…') : tt('Tekrar getir')}
                   </button>
                 )}
                 <button
@@ -690,6 +698,13 @@ export default function RandomPickerButton({ hideButton = false }: { hideButton?
                   {phase === 'result' ? tt('Kapat') : tt('Vazgeç')} <span className="max-md:hidden text-rose-400/60 group-hover:text-black/60 text-xs ml-1">{tt('Esc')}</span>
                 </button>
               </div>
+              {/* P4: "Tekrar getir"e basınca eski sonuç kalkıyor, yenisi gelene kadar iskelet yerine dönen halka */}
+              {phase === 'result' && !result && loading && (
+                <div role="status" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3">
+                  <span className="h-10 w-10 rounded-full border-[3px] border-[#00c0fa] border-t-transparent animate-spin" />
+                  <span className="text-sm text-neutral-300">{tt('Getiriliyor…')}</span>
+                </div>
+              )}
               {phase === 'result' && result && board && (
                 <PickResult
                   key={result.key}

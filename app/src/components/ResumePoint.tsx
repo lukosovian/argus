@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { entryEnd } from '../lib/dateRange'
 import { BRAND_TEXT } from '../lib/theme'
 import { tt } from '../lib/i18n'
+import Icon from './Icon'
 
 // Detaydaki "Kaldığın yer": kullanıcı "yarım kalan filmi devam ettirince tekrar izleme olarak yazmasın,
 // kaldığım dakikayı detay penceresinde göstersin, ordan bakıp devam edeyim" dedi. Nook izlerken yazıyor
@@ -42,8 +43,8 @@ export default function ResumePoint({ rowId, watchDates, formatDate }: { rowId: 
     <div>
       <div className="flex items-baseline justify-between text-xs mb-1.5">
         <span className="text-neutral-500">{tt('Kaldığın yer')}</span>
-        <button onClick={clear} title={tt('Kaldığın yeri sil')} className="text-neutral-600 hover:text-neutral-300 transition">
-          ✕
+        <button onClick={clear} title={tt('Kaldığın yeri sil')} aria-label={tt('Kaldığın yeri sil')} className="text-neutral-600 hover:text-neutral-300 transition">
+          <Icon name="close" className="h-3 w-3" />
         </button>
       </div>
       <p className="text-sm text-neutral-100 tabular-nums">

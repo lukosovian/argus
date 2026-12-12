@@ -3,9 +3,8 @@ import { useArchive } from './useArchive'
 import { fold, sfx, shuffle, wrongOptions, type GameItem } from '../../lib/games'
 import { tt, ttx } from '../../lib/i18n'
 import PageSkeleton from '../../components/Skeleton'
-import EmptyState from '../../components/EmptyState'
 import Icon from '../../components/Icon'
-import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG } from '../../components/oyun/GameShell'
+import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG, NEXT_BTN, GameEmpty, TimeBar, useChoiceKeys } from '../../components/oyun/GameShell'
 
 // G5 Oyuncuyu bil (v1.24): arşivinde en çok karşına çıkan oyunculardan birinin fotoğrafı bulanık ve siyah beyaz gelir,
 // 10 saniyede netleşir. Kim? Bilince (ya da bilemeyince) hangi yapımlarında izlediğin gösterilir.
@@ -72,6 +71,8 @@ export default function OyuncuyuBil() {
     if (phase === 'play' && q && !chosen && elapsed >= TIME + 4) answer('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [elapsed])
+  // 1–4 tuşlarıyla cevap (v1.28)
+  useChoiceKeys(phase === 'play' && Boolean(q) && !chosen, q?.opts.length ?? 0, (i) => q && answer(q.opts[i].id))
   function answer(id: string) {
     if (!q || chosen) return
     clearInterval(timer.current ?? undefined)
@@ -93,7 +94,7 @@ export default function OyuncuyuBil() {
   }
 
   if (loading) return <PageSkeleton />
-  if (actors.length < 4) return <EmptyState art="kayit" title={tt('Yeterli oyuncu fotoğrafı yok')} text={tt('Oyuncular TMDB\'den Doldur ile fotoğraflarıyla gelir.')} />
+  if (actors.length < 4) return <GameEmpty title={tt('Yeterli oyuncu fotoğrafı yok')} text={tt('Oyuncular TMDB\'den Doldur ile fotoğraflarıyla gelir.')} />
 
   const p = Math.min(1, elapsed / TIME)
   return (
@@ -129,6 +130,8 @@ export default function OyuncuyuBil() {
               </span>
             </div>
             <div className="space-y-2.5">
+              {/* v1.28: soru TIME+4 sn'de kendiliğinden kapanıyordu ama süre görünmüyordu */}
+              <TimeBar left={chosen ? 0 : 1 - elapsed / (TIME + 4)} className="mb-3" />
               {q.opts.map((o, i) => {
                 const ok = chosen && o.id === q.ans.id
                 const bad = chosen === o.id && o.id !== q.ans.id
@@ -152,14 +155,14 @@ export default function OyuncuyuBil() {
                     {chosen === q.ans.id ? tt('Doğru!') : chosen === '-' ? tt('Süre bitti') : tt('Yanlış')} · {q.ans.name}
                   </p>
                   <p className="text-xs text-neutral-500">{ttx('Arşivinde {0} yapımda var:', q.ans.titles.length)}</p>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
+                  <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
                     {q.ans.titles.slice(0, 8).map((t) => (
                       <div key={t.id} className="w-14 shrink-0" title={t.title}>
                         {t.poster ? <img src={t.poster} alt="" className="h-20 w-14 rounded-md object-cover" /> : <div className="h-20 w-14 rounded-md bg-neutral-800" />}
                       </div>
                     ))}
                   </div>
-                  <button onClick={next} className="rounded-full bg-white px-5 py-2 text-sm font-bold text-black">
+                  <button onClick={next} className={NEXT_BTN} style={PRIMARY_BG}>
                     {round + 1 >= qs.length ? tt('Sonuçlar') : tt('Sonraki')}
                   </button>
                 </div>

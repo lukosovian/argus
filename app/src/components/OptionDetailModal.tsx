@@ -5,6 +5,7 @@ import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 import { useEscape } from '../hooks/useEscape'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { tt, ttx } from '../lib/i18n'
+import ModalClose from './ModalClose'
 
 // Bayrak emojisi (iki "regional indicator" harfi) Windows'ta "us" gibi harf olarak görünüyor — ayıkla.
 export function stripFlags(s: string): string {
@@ -33,9 +34,11 @@ export default function OptionDetailModal({
   return createPortal(
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={option.label} className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center px-4" onClick={onClose}>
       <div
-        className="bg-neutral-900 rounded-xl w-full max-w-sm overflow-hidden text-center p-6"
+        className="relative bg-neutral-900 rounded-xl w-full max-w-sm overflow-hidden text-center p-6"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* v1.28 (H4): diğer pencerelerle aynı kapat düğmesi */}
+        <ModalClose onClick={onClose} className="absolute top-3 right-3" />
         {option.image && (
           <img
             src={option.image}

@@ -14,6 +14,7 @@ import ToggleSwitch from '../components/ToggleSwitch'
 import FileDrop from '../components/FileDrop'
 import { SettingsTabs } from '../components/settings/SettingsUi'
 import Select from '../components/Select'
+import Checkbox from '../components/Checkbox'
 import { tt, ttx } from '../lib/i18n'
 import { COLUMN_NAMES, STATUS_NAMES, isName, nameOf } from '../lib/names'
 import Icon from '../components/Icon'
@@ -51,7 +52,8 @@ function ExistingBoardImagesPanel() {
   const [overwrite, setOverwrite] = useState(false)
   const [importing, setImporting] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [result, setResult] = useState<{ matched: number; unmatched: string[] } | null>(null)
+  // v1.28: yüklenemeyen görseller "eşleşmedi" sayılmasın — ayrı sayılır (upload hatası başka, ad uyuşmazlığı başka)
+  const [result, setResult] = useState<{ matched: number; unmatched: string[]; uploadFailed: number } | null>(null)
   const { notify } = useToast()
 
   const imageProps = board?.properties.filter((p) => p.type === 'image') ?? []
@@ -72,6 +74,7 @@ function ExistingBoardImagesPanel() {
     const filesByNormName = new Map<string, File>()
     for (const [name, file] of imageFiles) filesByNormName.set(normalizeMatchText(baseFilename(name)), file)
     const usedKeys = new Set<string>()
+    const failedKeys = new Set<string>()
     let matched = 0
 
     // Kayıt sırasında hata olursa (sunucu kapandı vb.) düğme sonsuza dek "eşleştiriliyor"da kalmasın; o ana kadar
@@ -89,7 +92,10 @@ function ExistingBoardImagesPanel() {
         const file = filesByNormName.get(key)
         if (!file) continue
         const uploaded = await api.uploadMedya(file).catch(() => null)
-        if (!uploaded) continue
+        if (!uploaded) {
+          failedKeys.add(key)
+          continue
+        }
         // Sadece görsel sütunu yazılır (base: döngü başındaki kopya), arada değişen diğer alanlar ezilmez
         await saveRow({ values: { ...row.values, [propertyId]: `/medya/${uploaded.filename}` }, createdAt: row.createdAt, updatedAt: Date.now() }, row.id, row.values)
         usedKeys.add(key)
@@ -99,8 +105,9 @@ function ExistingBoardImagesPanel() {
       failed = true
     }
 
-    const unmatched = [...filesByNormName.keys()].filter((k) => !usedKeys.has(k))
-    setResult({ matched, unmatched })
+    for (const k of usedKeys) failedKeys.delete(k)
+    const unmatched = [...filesByNormName.keys()].filter((k) => !usedKeys.has(k) && !failedKeys.has(k))
+    setResult({ matched, unmatched, uploadFailed: failedKeys.size })
     setImporting(false)
     if (failed) notify(tt('Değişiklik kaydedilemedi — ARGUS sunucusu açık mı?'), 'danger')
     await reload().catch(() => {})
@@ -145,15 +152,16 @@ function ExistingBoardImagesPanel() {
               hint={tt('Klasördeki görsellerin hepsini seçmek için Ctrl+A')}
               onFiles={(files) => handleFolder(files)}
             />
-            {imageFiles.size > 0 && <p className="text-sm text-emerald-400 mt-2">{ttx('✓ {0} dosya bulundu.', imageFiles.size)}</p>}
+            {imageFiles.size > 0 && <p className="flex items-center gap-1.5 text-sm text-emerald-400 mt-2"><Icon name="check" className="h-4 w-4" />{ttx('{0} dosya bulundu.', imageFiles.size)}</p>}
             <p className="text-xs text-neutral-600 mt-1">
               {tt('Ör. "Breaking Bad.jpg" adlı dosya, başlığı "Breaking Bad" olan kayda eşleşir.')}
             </p>
           </div>
-          <label className="flex items-center gap-2 text-sm text-neutral-400 cursor-pointer">
-            <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
+          {/* v1.28 (P7): tarayıcının onay kutusu yerine uygulamanın kendi kutucuğu */}
+          <div className="flex items-center gap-2 text-sm text-neutral-400 cursor-pointer select-none" onClick={() => setOverwrite((v) => !v)}>
+            <Checkbox checked={overwrite} onChange={() => setOverwrite((v) => !v)} />
             {tt('Zaten görseli olan kayıtların üzerine de yaz')}
-          </label>
+          </div>
           {importing ? (
             <p className="text-sm text-neutral-400">
               {ttx('Eşleştiriliyor... {0}/{1}', progress, rows.length)}
@@ -175,6 +183,9 @@ function ExistingBoardImagesPanel() {
                 <p className="text-amber-400 mt-1">
                   {ttx('{0} dosya hiçbir kayıtla eşleşmedi (dosya adı ile başlık birebir uyuşmuyor olabilir).', result.unmatched.length)}
                 </p>
+              )}
+              {result.uploadFailed > 0 && (
+                <p className="text-rose-400 mt-1">{ttx('{0} görsel eşleşti ama yüklenemedi (dosya bozuk ya da çok büyük olabilir). Tekrar deneyebilirsin.', result.uploadFailed)}</p>
               )}
             </div>
           )}
@@ -744,9 +755,12 @@ export default function Import() {
   }
 
   function handleCsv(file: File) {
+    setError('')
     Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
+      // v1.28: okunamayan dosyada sessiz kalıyordu (Mevcut arşive ekle sekmesindeki gibi hata göster)
+      error: () => setError(tt('Dosya okunamadı.')),
       complete: (result) => {
         const hs = result.meta.fields ?? []
         if (looksLikeNetflix(hs)) {
@@ -1032,6 +1046,7 @@ export default function Import() {
         <ToggleSwitch checked={useTemplate} onChange={handleToggleTemplate} label={tt('Medya Arşivi şablonuyla eşleştir')} />
       </div>
 
+      {rawRows.length === 0 && error && <p role="alert" className="text-sm text-rose-400 mb-3">{error}</p>}
       {rawRows.length === 0 ? (
         <FileDrop
           accept=".csv"
@@ -1078,12 +1093,12 @@ export default function Import() {
                 }}
               />
               {imageFiles.size > 0 ? (
-                <p className="text-sm text-emerald-400 mt-2">{ttx('✓ {0} dosya bulundu, görseller eşleştirilecek.', imageFiles.size)}</p>
+                <p className="flex items-center gap-1.5 text-sm text-emerald-400 mt-2"><Icon name="check" className="h-4 w-4" />{ttx('{0} dosya bulundu, görseller eşleştirilecek.', imageFiles.size)}</p>
               ) : (
-                <label className="flex items-center gap-2 text-sm text-neutral-400 mt-3 cursor-pointer">
-                  <input type="checkbox" checked={skipImages} onChange={(e) => setSkipImages(e.target.checked)} />
+                <div className="flex items-center gap-2 text-sm text-neutral-400 mt-3 cursor-pointer select-none" onClick={() => setSkipImages((v) => !v)}>
+                  <Checkbox checked={skipImages} onChange={() => setSkipImages((v) => !v)} />
                   {tt('Görselleri şimdilik atla, sadece verileri aktar (sonra tek tek kayıt düzenleyerek ekleyebilirsin)')}
-                </label>
+                </div>
               )}
             </div>
           )}
@@ -1095,7 +1110,7 @@ export default function Import() {
                   {ttx('{0} satır bulundu — {1} sütun tespit edildi. Her sütun için hangi şablon alanına gideceğini seç (adı benzer olanlar otomatik eşlendi), istemediğini "Aktarma" yap.', rawRows.length, plans.length)}{' '}
                   <span className={templateTitleMapped ? 'text-emerald-400' : 'text-amber-400'}>
                     {templateTitleMapped
-                      ? tt('✓ Başlık (Türkçe Adı) eşlendi.')
+                      ? tt('Başlık (Türkçe Adı) eşlendi.')
                       : tt('Bir sütunu "{0}" alanına eşlemelisin.', templateBase?.title.name)}
                   </span>
                 </p>
@@ -1113,10 +1128,10 @@ export default function Import() {
                     return (
                       <div key={p.header} className="bg-neutral-800/60 rounded-lg px-2 py-1.5">
                         <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={p.include}
-                            onChange={(e) => updatePlan(p.header, { include: e.target.checked, mapTo: e.target.checked && !p.mapTo ? '__new__' : p.mapTo })}
+                            label={p.header}
+                            onChange={() => updatePlan(p.header, { include: !p.include, mapTo: !p.include && !p.mapTo ? '__new__' : p.mapTo })}
                           />
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm text-neutral-200 truncate">{p.header}</span>
@@ -1174,11 +1189,11 @@ export default function Import() {
                 <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
                   {plans.map((p) => (
                     <div key={p.header} className="flex items-center gap-2 bg-neutral-800/60 rounded-lg px-2 py-1.5">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={p.include}
-                        disabled={p.header === titleHeader}
-                        onChange={(e) => updatePlan(p.header, { include: e.target.checked })}
+                        label={p.header}
+                        className={p.header === titleHeader ? 'opacity-50 pointer-events-none' : ''}
+                        onChange={() => p.header !== titleHeader && updatePlan(p.header, { include: !p.include })}
                       />
                       <span className="text-sm text-neutral-200 flex-1 truncate">{p.header}</span>
                       <Select

@@ -4,6 +4,7 @@ import { getConfig, getState, reconnectNow } from '../../lib/mobile/connection'
 import { kindAvailable, setMobileKind, useMobileKind, type MobileKind } from '../../lib/mobile/kindFilter'
 import { useMobileState } from './MobileStatusBar'
 import { tt } from '../../lib/i18n'
+import Icon from '../Icon'
 
 // ARGUS Android › Ana Sayfa'nın en üstü (v1.26):
 //   - "PC'yi uzun süredir görmedim" kartı (A7): telefon 3 günden uzun eşitlenmediyse kaç gündür eşitlenmediği, kaç
@@ -44,10 +45,10 @@ function StaleCard() {
   }
 
   return (
-    <div className="rounded-2xl border border-amber-700/40 bg-gradient-to-br from-amber-950/70 to-neutral-900/90 p-4 shadow-lg shadow-black/40">
+    <div className="rounded-2xl border border-amber-700/40 bg-gradient-to-br from-amber-500/10 to-neutral-900/90 p-4 shadow-lg shadow-black/40">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-[#fde68a]">
+          <p className="text-[15px] font-semibold text-amber-200">
             {tt('PC ile {0} gündür eşitlenmedi', days)}
             {s.pending > 0 && <span className="font-normal text-amber-200/80"> · {tt('{0} değişiklik bekliyor', s.pending)}</span>}
           </p>
@@ -64,9 +65,9 @@ function StaleCard() {
             }
           }}
           aria-label={tt('Bugünlük gizle')}
-          className="-mr-1 -mt-1 shrink-0 px-1.5 text-lg leading-none text-neutral-500"
+          className="-mr-2 -mt-2 h-9 w-9 shrink-0 flex items-center justify-center text-neutral-500"
         >
-          ×
+          <Icon name="close" className="h-4 w-4" />
         </button>
       </div>
       <button
@@ -104,8 +105,8 @@ function KindPills({ board }: { board: Board | null | undefined }) {
     <div className="flex items-center gap-2">
       {/* Seçiliyken solda "×" (Netflix'teki gibi): dokununca hepsine döner */}
       {kind !== 'all' && (
-        <button onClick={() => setMobileKind('all')} aria-label={tt('Tümü')} className="h-8 w-8 shrink-0 rounded-full border border-neutral-600 text-lg leading-none text-neutral-200">
-          ×
+        <button onClick={() => setMobileKind('all')} aria-label={tt('Tümü')} className="h-8 w-8 shrink-0 flex items-center justify-center rounded-full border border-neutral-600 text-neutral-200">
+          <Icon name="close" className="h-3.5 w-3.5" />
         </button>
       )}
       {pill('dizi', tt('Diziler'))}

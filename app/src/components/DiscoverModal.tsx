@@ -11,6 +11,37 @@ import { tt, ttx } from '../lib/i18n'
 import Icon from './Icon'
 import DateField from './DateField'
 import AklimdaButton from './AklimdaButton'
+import ModalClose from './ModalClose'
+import { useDialogFocus } from '../hooks/useDialogFocus'
+import type { ToastAction } from '../hooks/useToast'
+
+// v1.28 (P3): "İstemiyorum / Bir daha gösterme" artık "Geri al"ınabiliyor. Gizleme sunucuya hemen yazılıyor
+// (yeni çekilişte/aramada o yapım bir daha gelmesin); Geri al tek o yapımı gizlenenlerden çıkaran uca gidiyor.
+export function dismissWithUndo(
+  item: { tmdbId: number; mediaType: 'movie' | 'tv'; title: string },
+  notify: (message: string, tone?: 'info' | 'success' | 'danger', options?: { action?: ToastAction }) => void,
+  hooks: { onUndo?: () => void; onCommitted?: (count: number) => void } = {},
+) {
+  const ref = { tmdbId: item.tmdbId, mediaType: item.mediaType }
+  api
+    .dismissTmdb(ref)
+    .then((r) => hooks.onCommitted?.(r.count))
+    .catch(() => {})
+  notify(tt('"{0}" bir daha önerilmeyecek.', item.title), 'info', {
+    action: {
+      label: tt('Geri al'),
+      onClick: () => {
+        api
+          .undismissTmdb(ref)
+          .then((r) => {
+            hooks.onUndo?.()
+            hooks.onCommitted?.(r.count)
+          })
+          .catch(() => notify(tt('Geri alınamadı; Keşfet\'teki "Gizlenenleri geri getir" ile hepsini geri getirebilirsin.'), 'danger'))
+      },
+    },
+  })
+}
 
 // Arşiv tablosunun araç çubuğundaki pusula — "Keşfet". Kullanıcının fikri: "sayısını
 // belirliycez dizi mi film mi... türünü belirliycez... bizde olmayan tablomuzda olmayan
@@ -173,7 +204,8 @@ export function WatchedForm({ onSave, onCancel, busy }: { onSave: (date: string 
         <button
           onClick={() => onSave(date, rating)}
           disabled={busy}
-          className="flex-1 text-[11px] rounded-md bg-[#00c0fa] text-white font-semibold py-1 disabled:opacity-50"
+          style={primaryButtonStyle}
+          className={`flex-1 text-[11px] rounded-md py-1 ${PRIMARY_BUTTON}`}
         >
           {busy ? tt('Ekleniyor...') : tt('Kaydet')}
         </button>
@@ -187,7 +219,10 @@ export function WatchedForm({ onSave, onCancel, busy }: { onSave: (date: string 
 
 export default function DiscoverModal({ boardId, exclude, onClose }: { boardId: string; exclude: string[]; onClose: () => void }) {
   useEscape(true, onClose)
-  const { notify } = useToast()
+  // v1.28 (H4): klavye odağı pencerede kalsın, ekran okuyucu pencere olarak tanısın
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialogRef)
+  const { notify, confirm } = useToast()
   const [type, setType] = useState<MediaType>('movie')
   const [genres, setGenres] = useState<{ id: number; name: string }[]>([])
   const [selectedGenres, setSelectedGenres] = useState<number[]>([])
@@ -270,25 +305,49 @@ export default function DiscoverModal({ boardId, exclude, onClose }: { boardId: 
     }
   }
 
-  async function dismiss(card: TmdbCard) {
+  function dismiss(card: TmdbCard) {
+    // v1.28 (P3): kart hemen kalkar; "Geri al" ile eski yerine döner (bkz. dismissWithUndo)
+    const at = items?.findIndex((c) => c.tmdbId === card.tmdbId && c.mediaType === card.mediaType) ?? -1
     removeItem(card)
-    try {
-      const res = await api.dismissTmdb({ tmdbId: card.tmdbId, mediaType: card.mediaType })
-      setDismissedCount(res.count)
-    } catch {
-      // Gizleme kaydedilemese bile kart listeden kalkmış olsun — bir sonraki aramada tekrar gelir.
-    }
+    setDismissedCount((n) => n + 1)
+    dismissWithUndo(card, notify, {
+      onUndo: () => {
+        setDismissedCount((n) => Math.max(0, n - 1))
+        setItems((prev) => {
+          if (!prev || prev.some((c) => c.tmdbId === card.tmdbId && c.mediaType === card.mediaType)) return prev
+          const next = [...prev]
+          next.splice(at < 0 ? 0 : Math.min(at, next.length), 0, card)
+          return next
+        })
+      },
+      onCommitted: (count) => setDismissedCount(count),
+    })
   }
 
   async function resetDismissed() {
-    await api.resetDismissed()
-    setDismissedCount(0)
-    notify(tt('Gizlediğin içerikler Keşfet\'te yeniden görünecek.'))
+    // v1.28 (P3): onaysız ve hata yakalamadan çalışıyordu
+    const ok = await confirm({
+      message: tt('Gizlediğin {0} içerik Keşfet\'te yeniden görünsün mü?', dismissedCount),
+      confirmLabel: tt('Geri getir'),
+      tone: 'info',
+    })
+    if (!ok) return
+    try {
+      await api.resetDismissed()
+      setDismissedCount(0)
+      notify(tt('Gizlediğin içerikler Keşfet\'te yeniden görünecek.'))
+    } catch (e) {
+      notify(e instanceof Error ? e.message : tt('Geri getirilemedi.'), 'danger')
+    }
   }
 
   return (
     <div className="fixed inset-0 z-50 bg-neutral-950/85 backdrop-blur-sm flex items-start justify-center px-4 py-8" onClick={onClose}>
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={tt('Keşfet')}
         className="w-full max-w-5xl max-h-[calc(100vh-4rem)] flex flex-col bg-neutral-900 border border-neutral-800 rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -303,13 +362,7 @@ export default function DiscoverModal({ boardId, exclude, onClose }: { boardId: 
                 <p className="text-sm text-neutral-500 mt-0.5">{tt('Arşivinde olmayan içerikler. Beğendiğini ekle, istemediğini gizle.')}</p>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              aria-label={tt('Kapat')}
-              className="h-8 w-8 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 flex items-center justify-center text-neutral-400 hover:text-neutral-50 text-lg leading-none transition"
-            >
-              ×
-            </button>
+            <ModalClose onClick={onClose} />
           </div>
 
           {needsApiKey ? (
@@ -358,8 +411,8 @@ export default function DiscoverModal({ boardId, exclude, onClose }: { boardId: 
                 {dismissedCount > 0 && (
                   <span className="text-xs text-neutral-500">
                     {ttx('Gizlediğin {0} içerik gösterilmiyor ·', dismissedCount)}{' '}
-                    <button onClick={resetDismissed} className="text-neutral-400 hover:text-neutral-50 underline">
-                      {tt('sıfırla')}
+                    <button onClick={() => void resetDismissed()} className="text-neutral-400 hover:text-neutral-50 underline">
+                      {tt('Gizlenenleri geri getir')}
                     </button>
                   </span>
                 )}
@@ -396,9 +449,10 @@ export default function DiscoverModal({ boardId, exclude, onClose }: { boardId: 
                         onClick={() => dismiss(c)}
                         disabled={busy}
                         title={tt('İstemiyorum — bir daha gösterme')}
-                        className="absolute top-1.5 right-1.5 h-7 w-7 rounded-full bg-black/70 hover:bg-rose-600 text-white text-sm flex items-center justify-center transition"
+                        aria-label={tt('İstemiyorum — bir daha gösterme')}
+                        className="absolute top-1.5 right-1.5 h-7 w-7 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center transition"
                       >
-                        ×
+                        <Icon name="close" className="h-3.5 w-3.5" />
                       </button>
                     </div>
                     <p className="text-sm text-neutral-200 font-medium mt-2 leading-tight line-clamp-2 min-h-[2.5em]">{c.title}</p>
@@ -423,9 +477,10 @@ export default function DiscoverModal({ boardId, exclude, onClose }: { boardId: 
                         <button
                           onClick={() => setWatchedFormFor(c.tmdbId)}
                           disabled={busyId !== null}
-                          className="flex-1 text-[11px] rounded-md border border-neutral-700 hover:border-emerald-500 text-neutral-300 hover:text-emerald-500 py-1.5 transition disabled:opacity-50"
+                          className="flex-1 inline-flex items-center justify-center gap-1 text-[11px] rounded-md border border-neutral-700 hover:border-emerald-500 text-neutral-300 hover:text-emerald-500 py-1.5 transition disabled:opacity-50"
                         >
-                          {tt('✓ İzledim')}
+                          <Icon name="check" className="h-3 w-3" />
+                          {tt('İzledim')}
                         </button>
                       </div>
                     )}

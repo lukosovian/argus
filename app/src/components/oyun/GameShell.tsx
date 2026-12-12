@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useProfiles } from '../../hooks/useProfiles'
 import { useExtras } from '../../lib/extras'
 import { gameReward, pushHistory, readRecord, saveRecord, sfx, soundMode, setSoundMode, today, useGameData, type SoundMode } from '../../lib/games'
 import { tt, ttx } from '../../lib/i18n'
 import Icon from '../Icon'
+import EmptyState from '../EmptyState'
 
 // Oyun salonundaki her oyunun ortak çerçevesi (v1.24): üstte geri dönüş, oyunun adı, skor ve rekor; sağda ses ayarı.
 
@@ -15,7 +16,8 @@ export function GameShell({ title, subtitle, score, game, children, right, recor
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       <Link to="/oyunlar" className="inline-flex items-center gap-1.5 text-sm text-neutral-400 hover:text-neutral-100">
-        ‹ {tt('Oyun salonu')}
+        <Icon name="chevronLeft" className="h-4 w-4" />
+        {tt('Oyun salonu')}
       </Link>
       <section className="flex flex-wrap items-end gap-4">
         <div className="min-w-0">
@@ -125,3 +127,57 @@ export function FinishInfo({ f }: { f: Finish | null }) {
 
 export const PRIMARY_BTN = 'inline-flex items-center gap-2 text-base font-semibold rounded-full px-6 py-2.5 text-white disabled:opacity-60'
 export const PRIMARY_BG = { background: 'linear-gradient(90deg,#015eea,#00c0fa)' }
+
+// v1.28: şıklarda 1–4 yazıyordu ama tuşlar sadece Sahneden bil'de çalışıyordu. Şıklı bütün oyunlarda rakam tuşu
+// o şıkkı seçer; yazı kutusundayken (tahmin yazarken) rakamlar yazıya gider, şık seçmez.
+export function useChoiceKeys(active: boolean, count: number, pick: (i: number) => void) {
+  const fn = useRef(pick)
+  fn.current = pick
+  useEffect(() => {
+    if (!active || count < 1) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      const n = Number(e.key)
+      if (!Number.isInteger(n) || n < 1 || n > count) return
+      e.preventDefault()
+      fn.current(n - 1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active, count])
+}
+
+// v1.28: soru süre dolunca kendiliğinden kapanıyordu ama ne kadar kaldığı görünmüyordu — azalan süre çubuğu.
+// left: 1 (dolu) → 0 (bitti). Son %25'te kırmızıya döner.
+export function TimeBar({ left, className = '' }: { left: number; className?: string }) {
+  const v = Math.max(0, Math.min(1, left))
+  return (
+    <div className={`h-1.5 rounded-full bg-neutral-800 overflow-hidden ${className}`} role="progressbar" aria-label={tt('Kalan süre')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)}>
+      <div className="h-full rounded-full transition-[width] duration-200 ease-linear" style={{ width: `${v * 100}%`, background: v < 0.25 ? '#f43f5e' : 'linear-gradient(90deg,#015eea,#00c0fa)' }} />
+    </div>
+  )
+}
+
+// v1.28: "yeterli yapım yok" ekranında geri dönüş yoktu, kullanıcı takılı kalıyordu. Oyun salonuna dönüş ve
+// eksik bilgiyi doldurmak için arşive gitme düğmeleri.
+export function GameEmpty({ title, text }: { title: string; text: string }) {
+  return (
+    <div className="max-w-5xl mx-auto px-4 py-8">
+      <EmptyState art="kayit" title={title} text={text}>
+        <Link to="/oyunlar" className="inline-flex items-center gap-1.5 rounded-full border border-neutral-700 px-4 py-2 text-sm text-neutral-200 hover:border-neutral-500 hover:text-neutral-50 transition">
+          <Icon name="chevronLeft" className="h-4 w-4" />
+          {tt('Oyun salonuna dön')}
+        </Link>
+        <Link to="/arsivlerim" className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-white" style={PRIMARY_BG}>
+          <Icon name="grid" className="h-4 w-4" />
+          {tt('Arşivlerime git')}
+        </Link>
+      </EmptyState>
+    </div>
+  )
+}
+
+// v1.28 (H6): "Sonraki" düğmeleri beyazdı, açık temada zeminle karışıp kayboluyordu — ana düğme rengi.
+export const NEXT_BTN = 'inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-bold text-white'

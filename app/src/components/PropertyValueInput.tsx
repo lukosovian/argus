@@ -7,6 +7,8 @@ import DateChipEditor from './DateChipEditor'
 import DateField from './DateField'
 import { api } from '../lib/api'
 import { useToast } from '../hooks/useToast'
+import Checkbox from './Checkbox'
+import Icon from './Icon'
 import { tt, ttx } from '../lib/i18n'
 
 const inputClass =
@@ -19,14 +21,19 @@ export default function PropertyValueInput({
   onAddOption,
   onAddCriterion,
   autoFocus,
+  noFuture,
 }: {
   property: PropertyDef
   value: PropertyValue
   onChange: (v: PropertyValue) => void
   onAddOption?: (label: string) => string
   onAddCriterion?: (name: string) => string
-  // Açılır hücre düzenleyicide (CellEditor) tarih yazma kutusuna hemen odaklanılsın
+  // Açılır hücre düzenleyicide (CellEditor) tarih yazma kutusuna hemen odaklanılsın.
+  // v1.28 (A8): seçim alanlarının arama kutusu da artık sadece bu verilince odaklanıyor — RowEditorModal
+  // bütün alanları birlikte açınca imleç en alttaki seçim alanına düşüyordu; orada başlık alanına veriliyor.
   autoFocus?: boolean
+  /** v1.28: sadece İzleme Tarihi rolündeki sütunda gelecek günler seçilemesin (öbür tarih sütunları serbest) */
+  noFuture?: boolean
 }) {
   const [newOption, setNewOption] = useState('')
   const [newCriterion, setNewCriterion] = useState('')
@@ -35,7 +42,7 @@ export default function PropertyValueInput({
   const optionMap = useMemo(() => new Map((property.options ?? []).map((o) => [o.id, o])), [property.options])
 
   if (property.type === 'text') {
-    return <input value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} className={inputClass} />
+    return <input autoFocus={autoFocus} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} className={inputClass} />
   }
 
   if (property.type === 'longtext') {
@@ -87,15 +94,16 @@ export default function PropertyValueInput({
 
   if (property.type === 'multidate') {
     const dates = Array.isArray(value) ? (value as string[]) : []
-    return <DateChipEditor dates={dates} onChange={onChange} allowRange allowApprox autoFocus={autoFocus} />
+    return <DateChipEditor dates={dates} onChange={onChange} allowRange allowApprox autoFocus={autoFocus} allowFuture={!noFuture} />
   }
 
   if (property.type === 'checkbox') {
     return (
-      <label className="flex items-center gap-2 text-sm text-neutral-300 cursor-pointer">
-        <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
+      // v1.28 (P7): tarayıcının düz onay kutusu yerine uygulamanın kendi kutucuğu
+      <div className="flex items-center gap-2 text-sm text-neutral-300 cursor-pointer select-none" onClick={() => onChange(!value)}>
+        <Checkbox checked={Boolean(value)} onChange={() => onChange(!value)} label={tt('Evet')} />
         {tt('Evet')}
-      </label>
+      </div>
     )
   }
 
@@ -147,9 +155,10 @@ export default function PropertyValueInput({
                     type="button"
                     onClick={() => clearScore(c.id)}
                     title={tt('Bu puanı kaldır')}
-                    className="text-neutral-500 hover:text-rose-400 text-sm leading-none transition"
+                    aria-label={tt('Bu puanı kaldır')}
+                    className="text-neutral-500 hover:text-rose-400 p-0.5 transition"
                   >
-                    ×
+                    <Icon name="close" className="h-3 w-3" />
                   </button>
                 )}
               </span>
@@ -161,7 +170,8 @@ export default function PropertyValueInput({
               step={0.5}
               value={scores[c.id] ?? 0}
               onChange={(e) => setScore(c.id, Number(e.target.value))}
-              className="w-full accent-white"
+              // v1.28 (P7): beyaz yerine uygulamanın camgöbeği vurgu rengi
+              className="w-full accent-[#00c0fa]"
             />
           </div>
         ))}
@@ -273,7 +283,7 @@ export default function PropertyValueInput({
           </div>
         )}
         <input
-          autoFocus
+          autoFocus={autoFocus}
           value={newOption}
           onChange={(e) => setNewOption(e.target.value)}
           onKeyDown={(e) => {
@@ -322,10 +332,17 @@ function ImageValueInput({ value, onChange }: { value: string; onChange: (v: str
   const [busy, setBusy] = useState(false)
   const [files, setFiles] = useState<string[]>([])
   const [showPicker, setShowPicker] = useState(false)
+  // v1.28 (P8): liste gelene kadar "klasör boş" yerine "Yükleniyor…"
+  const [loadingFiles, setLoadingFiles] = useState(false)
 
   useEffect(() => {
     if (!showPicker) return
-    api.getMedyaFiles().then(setFiles).catch(() => setFiles([]))
+    setLoadingFiles(true)
+    api
+      .getMedyaFiles()
+      .then(setFiles)
+      .catch(() => setFiles([]))
+      .finally(() => setLoadingFiles(false))
   }, [showPicker])
 
   async function handleUpload(file: File) {
@@ -374,7 +391,8 @@ function ImageValueInput({ value, onChange }: { value: string; onChange: (v: str
       </div>
       {showPicker && (
         <div className="max-h-40 overflow-y-auto border border-neutral-700 rounded-lg divide-y divide-neutral-800">
-          {files.length === 0 && <p className="text-xs text-neutral-500 px-2 py-2">{tt('medya/ klasörü boş.')}</p>}
+          {loadingFiles && files.length === 0 && <p className="text-xs text-neutral-500 px-2 py-2">{tt('Yükleniyor…')}</p>}
+          {!loadingFiles && files.length === 0 && <p className="text-xs text-neutral-500 px-2 py-2">{tt('medya/ klasörü boş.')}</p>}
           {files.map((f) => (
             <button
               key={f}
@@ -383,9 +401,17 @@ function ImageValueInput({ value, onChange }: { value: string; onChange: (v: str
                 onChange(`/medya/${f}`)
                 setShowPicker(false)
               }}
-              className="block w-full text-left text-xs text-neutral-300 hover:bg-neutral-800 px-2 py-1.5 truncate"
+              className="flex w-full items-center gap-2 text-left text-xs text-neutral-300 hover:bg-neutral-800 px-2 py-1.5"
             >
-              {f}
+              {/* P8: dosya adının yanında küçük önizleme (video dosyaları için film ikonu) */}
+              {/\.(mp4|webm|mov|m4v|mkv)$/i.test(f) ? (
+                <span className="h-8 w-8 shrink-0 rounded bg-neutral-800 text-neutral-500 flex items-center justify-center">
+                  <Icon name="film" className="h-4 w-4" />
+                </span>
+              ) : (
+                <img src={`/medya/${encodeURIComponent(f)}`} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded object-cover bg-neutral-800" />
+              )}
+              <span className="truncate min-w-0">{f}</span>
             </button>
           ))}
         </div>

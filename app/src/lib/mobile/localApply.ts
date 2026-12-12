@@ -1,6 +1,6 @@
 // PC yokken yapılan bir değişikliği telefondaki kopyaya hemen işler ve PC'ye gönderilecek hale getirir.
 // Sadece günlük işler çevrimdışı yapılabiliyor (kayıt düzenleme/ekleme/silme, bölüm işaretleme, ana sayfa
-// ayarları, Koleksiyon, Aklımda, Biletlerim, genel kayıtlar (store), bildirimleri okundu sayma). Arşiv yapısını değiştiren işler (sütun ekleme, toplu
+// ayarları, Koleksiyon, Aklımda, Biletlerim, bitirme planları, genel kayıtlar (store), bildirimleri okundu sayma). Arşiv yapısını değiştiren işler (sütun ekleme, toplu
 // içe aktarma, TMDB doldurma…) PC'ye bağlıyken yapılır: null döner.
 //
 // Sunucudaki otomatik kurallar (bölüm işaretleyince İzleniyor, puan sorma…) burada çalışmaz; değişiklik
@@ -224,6 +224,20 @@ export async function applyOffline(op: QueuedOp): Promise<OfflineResult | null> 
     return { response: data, op }
   }
 
+  // v1.28 (A13): Dizi bitirme planı — PC kapalıyken telefonda kurulan plan kayboluyordu. Sunucudaki kuralla aynı:
+  // geçerli start/end varsa kaydet, yoksa (plan: null) sil.
+  if (method === 'POST' && /^\/api\/profiles\/[^/]+\/planlar$/.test(path)) {
+    const rowId = typeof body?.rowId === 'string' ? body.rowId : ''
+    if (!rowId) return null
+    const plan = body?.plan as { start?: unknown; end?: unknown } | null | undefined
+    const ok = (d: unknown) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+    const all = { ...((await cacheGet<Record<string, { start: string; end: string }>>(path)) ?? {}) }
+    if (plan && ok(plan.start) && ok(plan.end)) all[rowId] = { start: plan.start as string, end: plan.end as string }
+    else delete all[rowId]
+    await cacheSet(path, all)
+    return { response: { ok: true }, op }
+  }
+
   // Genel kayıtlar (store): PUT tüm değeri değiştirir
   if (method === 'PUT' && /^\/api\/profiles\/[^/]+\/store\/[^/?]+$/.test(path)) {
     const value = body === undefined ? null : body
@@ -246,7 +260,7 @@ export function opCacheKey(op: QueuedOp): string | null {
   if ((m = /^(\/api\/profiles\/[^/]+)\/koleksiyon$/.exec(path))) return `${m[1]}/koleksiyon/`
   if ((m = /^(\/api\/profiles\/[^/]+\/notifications)(\/[^/?]+)?$/.exec(path))) return m[1]
   if ((m = /^(\/api\/profiles\/[^/]+\/songs\/[^/]+)\/[^/?]+$/.exec(path)) && method === 'DELETE') return m[1]
-  if (/^\/api\/profiles\/[^/]+\/(home-settings|aklimda|biletler|store\/[^/?]+)$/.test(path)) return path
+  if (/^\/api\/profiles\/[^/]+\/(home-settings|aklimda|biletler|planlar|store\/[^/?]+)$/.test(path)) return path
   return null
 }
 

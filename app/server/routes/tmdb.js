@@ -5,7 +5,7 @@ import { resolveRole, resolveStatusOption } from '../roles.js'
 import { serverLang, serverRegion, stt, tmdbLang } from '../lang.js'
 import { MEDYA_DIR, loadBoardAndRows, localDay, profileTmdbFile, profileWatchedFile, readJson, readProfileApiKey, writeJson } from '../storage.js'
 import { app } from '../app.js'
-import { TMDB_IMG_BASE, archiveLookup, buildArchiveIndex, downloadTmdbImage, ensureTmdbRef, getTrailerUrl, getTvStatus, isYoutubeVideoAvailable, mapProviders, normalizeText, pickLogo, profileDismissedFile, saveShowInfo, tmdbGet, tmdbKey, toCard } from '../tmdb.js'
+import { TMDB_IMG_BASE, archiveLookup, buildArchiveIndex, downloadTmdbImage, ensureTmdbRef, getTrailerUrl, getTvStatus, isYoutubeVideoAvailable, mapProviders, normalizeCert, normalizeText, pickLogo, profileDismissedFile, saveShowInfo, tmdbGet, tmdbKey, toCard } from '../tmdb.js'
 import { profileWatchTimesFile } from '../watchLogic.js'
 import { addRowFromTmdb, fillRowFromTmdb } from '../fill.js'
 import { checkFinishedSeries, profileWatchStateFile } from '../jobs/watchlist.js'
@@ -550,8 +550,11 @@ app.get('/api/profiles/:profileId/tmdb-item/:boardId/:mediaType/:tmdbId', async 
     if (mediaType !== 'movie' && mediaType !== 'tv') return res.status(400).json({ error: stt('Geçersiz içerik') })
     const apiKey = readProfileApiKey(profileId)
     if (!apiKey) return res.status(400).json({ error: stt('TMDB API anahtarı gerekli') })
+    // v1.28: önizleme de detay penceresi kadar dolu olsun (kullanıcı "sadece sinopsis görüyoz" dedi) —
+    // oyuncular, yönetmen/yaratıcı, sezonlar, yaş sınırı ve benzer içerikler aynı istekte geliyor.
+    const extra = mediaType === 'tv' ? 'aggregate_credits,content_ratings' : 'credits,release_dates'
     const [d, prov, trailer] = await Promise.all([
-      tmdbGet(`/${mediaType}/${tmdbId}`, { language: tmdbLang(), append_to_response: 'images', include_image_language: `${serverLang()},en,null` }, apiKey),
+      tmdbGet(`/${mediaType}/${tmdbId}`, { language: tmdbLang(), append_to_response: `images,${extra},recommendations,similar`, include_image_language: `${serverLang()},en,null` }, apiKey),
       tmdbGet(`/${mediaType}/${tmdbId}/watch/providers`, {}, apiKey),
       getTrailerUrl(mediaType, tmdbId, apiKey).catch(() => null),
     ])
@@ -562,8 +565,65 @@ app.get('/api/profiles/:profileId/tmdb-item/:boardId/:mediaType/:tmdbId', async 
     const logo = pickLogo(d.images)
     const loaded = loadBoardAndRows(profileId, boardId)
     const tr = prov?.results?.[serverRegion()]
+    const img = (path, size) => (path ? `${TMDB_IMG_BASE}/${size}${path}` : null)
+    // Oyuncular: dizide toplam bölüm sayısına göre (aggregate_credits), filmde jenerik sırasıyla
+    const castRaw =
+      mediaType === 'tv'
+        ? (d.aggregate_credits?.cast ?? []).map((c) => ({ name: c.name, image: img(c.profile_path, 'w185'), character: c.roles?.[0]?.character ?? '', episodes: c.total_episode_count ?? null }))
+        : (d.credits?.cast ?? []).map((c) => ({ name: c.name, image: img(c.profile_path, 'w185'), character: c.character ?? '', episodes: null }))
+    const crew = d.credits?.crew ?? []
+    const uniq = (arr) => [...new Set(arr.filter(Boolean))]
+    const directors = mediaType === 'tv' ? uniq((d.created_by ?? []).map((c) => c.name)) : uniq(crew.filter((c) => c.job === 'Director').map((c) => c.name))
+    const writers = mediaType === 'tv' ? [] : uniq(crew.filter((c) => c.job === 'Screenplay' || c.job === 'Writer' || c.job === 'Novel').map((c) => c.name)).slice(0, 3)
+    // Yaş sınırı: önce bu bölgenin, yoksa ABD'nin sertifikası
+    let cert = null
+    for (const cc of [...new Set([serverRegion(), 'US'])]) {
+      if (cert) break
+      if (mediaType === 'tv') cert = (d.content_ratings?.results ?? []).find((r) => r.iso_3166_1 === cc && r.rating)?.rating ?? null
+      else cert = ((d.release_dates?.results ?? []).find((r) => r.iso_3166_1 === cc)?.release_dates ?? []).map((e) => e.certification).find(Boolean) ?? null
+    }
+    // Benzer içerikler (öneriler, yoksa benzerler) — arşivindekiler işaretli, kendi kaydı açılabilsin diye rowId ile
+    let simRaw = d.recommendations?.results?.length ? d.recommendations.results : (d.similar?.results ?? [])
+    if (isKid(profileId) && simRaw.length) {
+      const adult = await adultTmdbKeys(simRaw.map((r) => ({ mediaType: r.media_type === 'tv' || r.media_type === 'movie' ? r.media_type : mediaType, id: r.id })), apiKey, { strict: true }).catch(() => null)
+      if (!adult) simRaw = [] // süzgeç çalışmazsa çocuk profilinde hiç gösterme
+      else simRaw = simRaw.filter((r) => !adult.has(`${r.media_type === 'tv' || r.media_type === 'movie' ? r.media_type : mediaType}:${r.id}`))
+    }
+    const look = loaded ? archiveLookup(profileId, loaded.board, loaded.rows) : null
+    const similar = simRaw
+      .slice(0, 16)
+      .map((r) => toCard(r, mediaType))
+      .filter((c) => c.tmdbId !== card.tmdbId)
+      .map((c) => {
+        const a = look ? look(c) : null
+        return { ...c, inArchive: a?.inArchive ?? false, rowId: a?.rowId ?? null }
+      })
+    const self = look ? look(card) : null
     res.json({
       ...card,
+      rowId: self?.rowId ?? null,
+      tagline: d.tagline ?? '',
+      releaseDate: (mediaType === 'tv' ? d.first_air_date : d.release_date) || '',
+      lastAirDate: mediaType === 'tv' ? d.last_air_date || '' : '',
+      status: d.status ?? '',
+      voteCount: d.vote_count ?? 0,
+      countries: uniq([...(d.origin_country ?? []), ...(d.production_countries ?? []).map((c) => c.iso_3166_1)]),
+      language: d.original_language ?? '',
+      directors,
+      writers,
+      networks: uniq((d.networks ?? []).map((n) => n.name)).slice(0, 3),
+      companies: uniq((d.production_companies ?? []).map((n) => n.name)).slice(0, 3),
+      ageRating: cert ? normalizeCert(cert) : null,
+      episodes: mediaType === 'tv' ? d.number_of_episodes ?? null : null,
+      episodeRuntime: mediaType === 'tv' ? (d.episode_run_time ?? [])[0] ?? null : null,
+      seasonList:
+        mediaType === 'tv'
+          ? (d.seasons ?? [])
+              .filter((x) => x.season_number > 0)
+              .map((x) => ({ number: x.season_number, name: x.name ?? '', episodes: x.episode_count ?? 0, airDate: x.air_date ?? '', poster: img(x.poster_path, 'w185'), overview: x.overview ?? '' }))
+          : [],
+      cast: castRaw.filter((c) => c.name).slice(0, 18),
+      similar,
       backdrop: d.backdrop_path ? `${TMDB_IMG_BASE}/w1280${d.backdrop_path}` : card.backdrop,
       logo: logo ? `${TMDB_IMG_BASE}/w500${logo.file_path}` : null,
       trailer: trailer ?? null,
@@ -644,6 +704,17 @@ app.post('/api/profiles/:profileId/tmdb-dismiss', (req, res) => {
   const list = readJson(file, [])
   const key = tmdbKey(mediaType, tmdbId)
   if (!list.includes(key)) list.push(key)
+  writeJson(file, list)
+  res.json({ ok: true, count: list.length })
+})
+
+// v1.28: tek bir gizlemeyi geri al (Ne İzlesem / Keşfet'teki "Geri al")
+app.post('/api/profiles/:profileId/tmdb-dismiss/undo', (req, res) => {
+  const { tmdbId, mediaType } = req.body ?? {}
+  if (!tmdbId || !mediaType) return res.status(400).json({ error: stt('Geçersiz içerik') })
+  const file = profileDismissedFile(req.params.profileId)
+  const key = tmdbKey(mediaType, tmdbId)
+  const list = readJson(file, []).filter((k) => k !== key)
   writeJson(file, list)
   res.json({ ok: true, count: list.length })
 })

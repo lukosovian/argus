@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { tt } from '../../lib/i18n'
 import { locale } from '../../lib/i18n'
+import { CHIP_ON, CHIP_OFF } from '../../lib/theme'
 import type { BiletItem } from './Ticket'
 
 // Sinema yılın (Y31): biletlerden yıllık özet — kaç seans, harcama, bilet başı ortalama, en sevdiğin format, en çok
@@ -78,7 +79,7 @@ export default function SinemaYilin({ list, onPick, picked }: { list: BiletItem[
         {years.length > 1 && (
           <div className="flex flex-wrap gap-1.5">
             {years.slice(0, 6).map((yy) => (
-              <button key={yy} onClick={() => setYear(yy)} className={`rounded-full border px-3 py-1 text-xs transition ${yy === y ? 'border-white bg-white text-black' : 'border-neutral-700 text-neutral-400 hover:text-neutral-100'}`}>
+              <button key={yy} onClick={() => setYear(yy)} aria-pressed={yy === y} className={`rounded-full px-3 py-1 text-xs transition ${yy === y ? CHIP_ON : CHIP_OFF}`}>
                 {yy}
               </button>
             ))}

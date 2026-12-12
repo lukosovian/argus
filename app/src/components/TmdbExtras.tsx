@@ -10,6 +10,7 @@ import { regionName, tt } from '../lib/i18n'
 import { resolveRole } from '../lib/roles'
 import Icon from './Icon'
 import { LineSkeleton } from './Skeleton'
+import ScrollRow from './ScrollRow'
 
 // Detay penceresinin altındaki iki bölüm: "Nerede İzlenir" (Türkiye'de hangi platformda var)
 // ve "Benzer İçerikler" (TMDB önerileri, tek tıkla "İzlenecek" olarak arşive eklenebilir).
@@ -138,7 +139,7 @@ export default function TmdbExtras({
           {loading ? (
             <LineSkeleton lines={2} />
           ) : (
-            <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+            <ScrollRow>
               {similar.map((c) => {
                 const inArchive = c.inArchive || added.has(c.tmdbId)
                 return (
@@ -185,7 +186,7 @@ export default function TmdbExtras({
                   </div>
                 )
               })}
-            </div>
+            </ScrollRow>
           )}
         </section>
       )}
@@ -197,6 +198,7 @@ export default function TmdbExtras({
             card={preview}
             onClose={() => setPreview(null)}
             onAdded={() => setAdded((prev) => new Set(prev).add(preview.tmdbId))}
+            onOpenRow={onOpenRow}
           />,
           document.body,
         )}

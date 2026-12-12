@@ -49,6 +49,8 @@ interface ArgusNativePlugin {
   getTextZoom(): Promise<{ percent: number }>
   voiceAvailable(): Promise<{ available: boolean }>
   voiceSearch(o: { lang?: string; prompt?: string }): Promise<{ text?: string; cancelled?: boolean }>
+  // v1.28 (A12): görsel kartı Android'in paylaş menüsüyle gönder (data: base64 PNG)
+  shareImage(o: { files: { name: string; data: string }[]; title?: string }): Promise<void>
   addListener(event: 'intent', fn: () => void): Promise<PluginListenerHandle>
   addListener(event: 'prefetch', fn: (e: { done: number; total: number }) => void): Promise<PluginListenerHandle>
   addListener(event: 'update', fn: (e: { percent: number }) => void): Promise<PluginListenerHandle>

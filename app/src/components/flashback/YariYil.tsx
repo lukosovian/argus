@@ -13,6 +13,7 @@ import { monthNames, tt } from '../../lib/i18n'
 import { MOBILE } from '../../lib/mobile/ui'
 import type { Board, Row, WatchedMap } from '../../types'
 import { FbMark } from './FbLogo'
+import Icon from '../Icon'
 
 // Yaz ortası mini Flashback (Y30): 1–15 Temmuz arası ana sayfada "Yılın yarısı" kartı; açınca 6 kartlık kısa hikâye —
 // ilk 6 ayın yapım sayısı ve süresi, en çok izlenen tür, en iyi puanın, en yoğun ay, hedefe ne kadar yaklaştığın.
@@ -101,7 +102,7 @@ export default function YariYilCard({ board, rows }: { board: Board | null | und
           aria-label={tt('Kapat')}
           title={tt('Bu yıl bir daha gösterme')}
         >
-          ×
+          <Icon name="close" className="h-4 w-4 mx-auto" />
         </button>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
@@ -111,8 +112,9 @@ export default function YariYilCard({ board, rows }: { board: Board | null | und
             </div>
             <h2 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">{tt('{0}, yarı yolda', year)}</h2>
             <p className="mt-1 text-sm text-neutral-300">{tt('İlk 6 ayda {0} yapım, {1}. Kısa bir geri sarma?', stats.order.length, fmtDuration(stats.filmMinutes + stats.seriesMinutes))}</p>
-            <button onClick={() => setOpen(true)} className="mt-4 rounded-full px-5 py-2.5 text-sm font-bold text-black" style={{ background: 'linear-gradient(90deg,#00e1ff,#ff2d8a)' }}>
-              ▶ {tt('Hikâyeyi izle')}
+            <button onClick={() => setOpen(true)} className="mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold text-black" style={{ background: 'linear-gradient(90deg,#00e1ff,#ff2d8a)' }}>
+              <Icon name="play" className="h-4 w-4" />
+              {tt('Hikâyeyi izle')}
             </button>
           </div>
           <div className="flex shrink-0 -space-x-6">
@@ -202,7 +204,7 @@ function YariYilStory({ stats, year, onClose }: { stats: Stats; year: number; on
         <p className="text-sm uppercase tracking-[0.25em] text-neutral-400">{tt('İlk yarının en iyisi')}</p>
         {best.poster && <img src={best.poster} alt="" className="mt-4 h-64 w-44 rounded-2xl object-cover shadow-[0_20px_60px_rgba(255,45,138,.35)]" />}
         <p className="mt-4 text-2xl font-black text-white">{best.title}</p>
-        {best.score !== null && <p className="text-3xl font-black text-amber-300">★ {best.score.toFixed(1)}</p>}
+        {best.score !== null && <p className="inline-flex items-center gap-1.5 text-3xl font-black text-amber-300"><Icon name="star" className="h-7 w-7" />{best.score.toFixed(1)}</p>}
       </>
     ) : (
       <>
@@ -270,8 +272,8 @@ function YariYilStory({ stats, year, onClose }: { stats: Stats; year: number; on
             </div>
           ))}
         </div>
-        <button onClick={onClose} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} className="absolute right-3 top-6 z-10 h-9 w-9 rounded-full bg-black/40 text-lg text-white" aria-label={tt('Kapat')}>
-          ×
+        <button onClick={onClose} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} className="absolute right-3 top-6 z-10 h-9 w-9 rounded-full bg-black/40 text-white" aria-label={tt('Kapat')}>
+          <Icon name="close" className="h-4 w-4 mx-auto" />
         </button>
         <div key={i} className="flex flex-1 flex-col items-center justify-center px-8 text-center" style={{ animation: 'argus-fade-in .45s ease-out' }}>
           {cards[i]}

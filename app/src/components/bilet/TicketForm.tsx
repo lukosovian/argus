@@ -47,8 +47,11 @@ export default function TicketForm({
   onClose: () => void
   onSaved?: (id: string) => void
 }) {
-  const { notify } = useToast()
+  const { notify, confirm } = useToast()
   const [b, setB] = useState<Bilet>(() => initial ?? { title: '', date: todayIso() })
+  // v1.28: değişiklik varken dışarı tıklama / Esc / Vazgeç sormadan kapatıyordu, yazılanlar gidiyordu
+  const startRef = useRef(JSON.stringify(b))
+  const askingRef = useRef(false)
   // Neon tasarım ödül paketinden çıkınca seçilebilir (v1.24)
   const neonOwned = Boolean(useOdulData(useExtras().on('rewards'))?.items['bilet:neon'])
   const [side, setSide] = useState<'front' | 'back'>('front')
@@ -67,7 +70,7 @@ export default function TicketForm({
   const drag = useRef<{ x: number; y: number; pos: [number, number]; w: number; h: number } | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogFocus(dialogRef)
-  useEscape(true, onClose)
+  useEscape(true, () => void requestClose())
   const editing = Boolean(id)
   const set = (p: Partial<Bilet>) => setB((x) => ({ ...x, ...p }))
   // "Kiminle" önerileri detaydaki "Kiminle izledin?" ile aynı liste (O1)
@@ -213,13 +216,25 @@ export default function TicketForm({
     }
   }
 
+  async function requestClose() {
+    if (busy || askingRef.current) return
+    const dirty = JSON.stringify(b) !== startRef.current || Boolean(pasteText.trim())
+    if (dirty) {
+      askingRef.current = true
+      const ok = await confirm({ message: editing ? tt('Bilette yaptığın değişiklikler kaydedilmedi. Yine de kapatılsın mı?') : tt('Bu bilet henüz kaydedilmedi. Yine de kapatılsın mı?'), confirmLabel: tt('Kaydetmeden kapat'), tone: 'danger' })
+      askingRef.current = false
+      if (!ok) return
+    }
+    onClose()
+  }
+
   const preview: BiletItem = { ...b, id: id ?? 'yeni', title: b.title || tt('Yapımın adı') }
   const field = 'mt-1 w-full rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-[#00c0fa]/70'
   const lbl = 'block text-[11px] font-semibold uppercase tracking-wider text-neutral-500'
   const PW = 560
 
   return createPortal(
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={editing ? tt('Bileti düzenle') : tt('Sinema bileti ekle')} className="fixed inset-0 z-[86] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={editing ? tt('Bileti düzenle') : tt('Sinema bileti ekle')} className="fixed inset-0 z-[86] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" onClick={() => void requestClose()}>
       <div className="flex max-h-[calc(100vh-32px)] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950 lg:flex-row" onClick={(e) => e.stopPropagation()}>
         {/* önizleme */}
         <div className="flex flex-col items-center justify-center gap-4 border-b border-neutral-800 p-6 lg:w-[620px] lg:border-b-0 lg:border-r" style={{ background: 'radial-gradient(ellipse at 50% 30%, rgba(0,192,250,.08), transparent 70%)' }}>
@@ -268,7 +283,10 @@ export default function TicketForm({
             <button onClick={() => setPasteOpen((o) => !o)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-neutral-200 hover:text-white">
               <Icon name="doc" className="h-4 w-4 text-neutral-400" />
               <span className="flex-1">{tt('Biletin mesajını yapıştır')}</span>
-              <span className="text-[11px] text-neutral-500">{pasteOpen ? '▴' : tt('SMS ya da e-postadan doldur ▾')}</span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-neutral-500">
+                {!pasteOpen && tt('SMS ya da e-postadan doldur')}
+                <Icon name={pasteOpen ? 'chevronUp' : 'chevronDown'} className="h-3.5 w-3.5" />
+              </span>
             </button>
             {pasteOpen && (
               <div className="space-y-2 px-3 pb-3">
@@ -477,8 +495,8 @@ export default function TicketForm({
                       {tt('Galeri')}
                     </button>
                     {b[w] && (
-                      <button onClick={() => set({ [w]: undefined })} className="px-1 text-base text-neutral-500" aria-label={tt('Kaldır')}>
-                        ×
+                      <button onClick={() => set({ [w]: undefined })} className="px-1 text-neutral-500" aria-label={tt('Kaldır')}>
+                        <Icon name="close" className="h-4 w-4" />
                       </button>
                     )}
                   </div>
@@ -494,8 +512,8 @@ export default function TicketForm({
                     {uploading === w ? tt('Yükleniyor…') : b[w] ? (w === 'front' ? tt('Ön yüz yüklendi') : tt('Arka yüz yüklendi')) : w === 'front' ? tt('+ Ön yüz') : tt('+ Arka yüz')}
                   </button>
                   {b[w] && (
-                    <button onClick={() => set({ [w]: undefined })} className="text-xs text-neutral-500 hover:text-red-300" title={tt('Kaldır')}>
-                      ×
+                    <button onClick={() => set({ [w]: undefined })} className="text-neutral-500 hover:text-red-300" title={tt('Kaldır')} aria-label={tt('Kaldır')}>
+                      <Icon name="close" className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
@@ -507,10 +525,10 @@ export default function TicketForm({
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button onClick={() => void save()} disabled={busy} className="flex-1 rounded-lg bg-[#00c0fa] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#33cdfb] disabled:opacity-60">
-              {editing ? tt('Kaydet') : tt('Koleksiyona ekle')}
+            <button onClick={() => void save()} disabled={busy} className="flex-1 rounded-lg bg-[#00c0fa] px-4 py-2.5 text-sm font-semibold text-black transition hover:bg-[#33cdfb] disabled:opacity-60 disabled:cursor-wait">
+              {busy ? tt('Kaydediliyor…') : editing ? tt('Kaydet') : tt('Koleksiyona ekle')}
             </button>
-            <button onClick={onClose} className="rounded-lg border border-neutral-800 px-4 py-2.5 text-sm text-neutral-300 hover:text-white">
+            <button onClick={() => void requestClose()} disabled={busy} className="rounded-lg border border-neutral-800 px-4 py-2.5 text-sm text-neutral-300 hover:text-neutral-50 disabled:opacity-50">
               {tt('Vazgeç')}
             </button>
           </div>

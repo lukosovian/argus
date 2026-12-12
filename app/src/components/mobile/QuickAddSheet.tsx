@@ -6,6 +6,8 @@ import { todayIso } from '../../types'
 import { navigateTo, registerQuickAdd } from '../../lib/mobile/nativeFeatures'
 import { PRIMARY_BUTTON, primaryButtonStyle } from '../../lib/theme'
 import { tt } from '../../lib/i18n'
+import { useSheetDragClose } from '../../lib/mobile/swipeClose'
+import Icon from '../Icon'
 
 // Y13 + Y15: telefonda hızlı ekleme. Başka bir uygulamada Paylaş › ARGUS seçilince (Netflix / IMDb / TMDB bağlantısı ya
 // da yapımın adı) ya da simgedeki "Bugün izlediğimi ekle" kısayolundan açılır: TMDB'de aranır, seçilen yapım
@@ -62,6 +64,8 @@ function QuickAddSheet({ text, today, onClose }: { text: string; today: boolean;
   const [done, setDone] = useState<{ text: string; yol: string } | null>(null)
   const keyRef = useRef<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useSheetDragClose(sheetRef, onClose)
 
   async function apiKey(): Promise<string> {
     if (keyRef.current) return keyRef.current
@@ -172,14 +176,16 @@ function QuickAddSheet({ text, today, onClose }: { text: string; today: boolean;
 
   return (
     <div className="fixed inset-0 z-[220] flex flex-col justify-end bg-black/70" onClick={onClose}>
+      {/* v1.28 (H6): sabit koyu zemin açık temada da koyu kalıyordu; (M3) aşağı sürükleyince kapanır */}
       <div
-        className="max-h-[88vh] overflow-y-auto rounded-t-2xl bg-[#181818] px-4 pt-2 text-neutral-100 shadow-2xl"
+        ref={sheetRef}
+        className="max-h-[88vh] overflow-y-auto rounded-t-2xl bg-neutral-900 px-4 pt-2 text-neutral-100 shadow-2xl"
         style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))', animation: 'argus-toast-in .2s ease-out' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-600" />
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">{today ? tt('Bugün izlediğini ekle') : tt('ARGUS\'a ekle')}</h2>
+          <h2 className="text-lg font-bold text-neutral-50">{today ? tt('Bugün izlediğini ekle') : tt('ARGUS\'a ekle')}</h2>
           <button onClick={onClose} className="px-2 py-1 text-sm text-neutral-400">
             {tt('Kapat')}
           </button>
@@ -187,7 +193,9 @@ function QuickAddSheet({ text, today, onClose }: { text: string; today: boolean;
 
         {done ? (
           <div className="py-8 text-center">
-            <p className="text-3xl">✓</p>
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full text-white" style={primaryButtonStyle}>
+              <Icon name="check" className="h-6 w-6" />
+            </span>
             <p className="mt-2 text-sm text-neutral-200">{done.text}</p>
             <div className="mt-5 flex justify-center gap-2">
               <button
@@ -235,7 +243,7 @@ function QuickAddSheet({ text, today, onClose }: { text: string; today: boolean;
                 <div className="flex gap-3">
                   <div className="h-[150px] w-[100px] shrink-0 overflow-hidden rounded-md bg-neutral-800">{pick.poster && <img src={pick.poster} alt="" className="h-full w-full object-cover" />}</div>
                   <div className="min-w-0">
-                    <p className="text-base font-bold text-white">{pick.title}</p>
+                    <p className="text-base font-bold text-neutral-50">{pick.title}</p>
                     <p className="text-xs text-neutral-400">
                       {pick.year} · {pick.mediaType === 'tv' ? tt('Dizi') : tt('Film')}
                     </p>
@@ -267,8 +275,9 @@ function QuickAddSheet({ text, today, onClose }: { text: string; today: boolean;
                     )}
                   </div>
                   {hits && hits.length > 1 && (
-                    <button onClick={() => setPick(null)} className="py-1 text-xs text-neutral-400">
-                      {tt('‹ Başka bir sonuç seç')}
+                    <button onClick={() => setPick(null)} className="inline-flex items-center justify-center gap-1 py-1 text-xs text-neutral-400">
+                      <Icon name="chevronLeft" className="h-3.5 w-3.5" />
+                      {tt('Başka bir sonuç seç')}
                     </button>
                   )}
                 </div>

@@ -10,6 +10,7 @@ import { tt, ttx } from '../lib/i18n'
 import { MOBILE } from '../lib/mobile/ui'
 import { useAmbientTint } from '../hooks/useAmbientTint'
 import Icon from './Icon'
+import ScrollRow from './ScrollRow'
 
 // "Unuttukların" satırı — kullanıcı önerilen "unutulanlar hatırlatması"nı istedi: İzleniyor'da olup 2 aydır hiç
 // izlenmemiş içerikler ("Devam mı, bırakalım mı?") ve İzlenecek listesinde 6 aydan uzun bekleyenler. Yarım'dakiler
@@ -229,7 +230,7 @@ export default function ForgottenRow({
       {!MOBILE && items.length > 0 && (
         // Geniş kartlar (öneri A2): yapımın yatay görseli, logo, "N aydır izlemedin", nerede kaldığın ve ilerleme
         // çubuğu; "Devam et" / "Bırak" kartın içinde (davranışları eskisiyle aynı). Telefonda eski küçük afişler.
-        <div className="no-scrollbar flex gap-3.5 overflow-x-auto -mx-4 px-4 pt-1 pb-3">
+        <ScrollRow className="gap-3.5 -mx-4! px-4! pt-1 pb-3!" arrowTop="45%">
           {items.map(({ row, days, kind }) => {
             const isWatching = Boolean(durumProp && row.values[durumProp.id] === izleniyor)
             const wide = [coverProp, bannerProp, posterProp].map((p) => (p ? ((row.values[p.id] as string) ?? '') : '')).find(Boolean) ?? ''
@@ -251,7 +252,7 @@ export default function ForgottenRow({
               />
             )
           })}
-        </div>
+        </ScrollRow>
       )}
       {MOBILE && (
       <div className="no-scrollbar flex gap-3 overflow-x-auto -mx-4 px-4 pt-1 pb-3">

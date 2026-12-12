@@ -334,6 +334,24 @@ export interface TmdbItem extends TmdbCard {
   runtime: number | null
   seasons: number | null
   providers: WatchProviders | null
+  // v1.28: detay penceresi kadar dolu önizleme (eski sunucuda bu alanlar gelmeyebilir)
+  tagline?: string
+  releaseDate?: string
+  lastAirDate?: string
+  status?: string
+  voteCount?: number
+  countries?: string[]
+  language?: string
+  directors?: string[]
+  writers?: string[]
+  networks?: string[]
+  companies?: string[]
+  ageRating?: string | null
+  episodes?: number | null
+  episodeRuntime?: number | null
+  seasonList?: { number: number; name: string; episodes: number; airDate: string; poster: string | null; overview: string }[]
+  cast?: { name: string; image: string | null; character: string; episodes: number | null }[]
+  similar?: TmdbCard[]
 }
 
 export interface TmdbExtras {
@@ -567,6 +585,8 @@ export const api = {
     request<{ items: TmdbCard[] }>(profilePath(`/tmdb-discover/${boardId}`), { method: 'POST', ...json(query) }),
   dismissTmdb: (item: { tmdbId: number; mediaType: 'movie' | 'tv' }) =>
     request<{ ok: true; count: number }>(profilePath('/tmdb-dismiss'), { method: 'POST', ...json(item) }),
+  undismissTmdb: (item: { tmdbId: number; mediaType: 'movie' | 'tv' }) =>
+    request<{ ok: true; count: number }>(profilePath('/tmdb-dismiss/undo'), { method: 'POST', ...json(item) }),
   getDismissedCount: () => request<{ count: number }>(profilePath('/tmdb-dismiss')),
   resetDismissed: () => request<{ ok: true }>(profilePath('/tmdb-dismiss'), { method: 'DELETE' }),
   getTmdbItem: (boardId: string, mediaType: 'movie' | 'tv', tmdbId: number) =>

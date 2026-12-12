@@ -91,7 +91,7 @@ export function OpeningPanel() {
               <button
                 key={s}
                 onClick={() => playIntro(s)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-200 hover:border-[#00c0fa]/60 hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-200 hover:border-[#00c0fa]/60 hover:text-neutral-50 transition"
               >
                 <svg viewBox="0 0 24 24" className="h-3 w-3" fill="currentColor">
                   <path d="M8 5.3v13.4c0 .8.86 1.28 1.54.86l10.7-6.7a1 1 0 0 0 0-1.72L9.54 4.44C8.86 4.02 8 4.5 8 5.3z" />

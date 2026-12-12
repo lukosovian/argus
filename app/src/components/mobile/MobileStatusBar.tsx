@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ackSkipped, getState, startAppUpdate, subscribe, type MobileState } from '../../lib/mobile/connection'
 import { ToastProvider } from '../../hooks/useToast'
 import { tt } from '../../lib/i18n'
+import Icon from '../Icon'
 
 // Bekleyen değişiklikler ekranı: gösterge App'in dışında duruyor (bildirim sistemi yok), kendi bildirimleriyle açılır
 const PendingChanges = lazy(() => import('./PendingChanges'))
@@ -28,11 +29,11 @@ function SkippedCard({ count, onOpen }: { count: number; onOpen: () => void }) {
     <div className="fixed inset-x-0 z-[200] flex justify-center px-4" style={{ bottom: 'calc(env(safe-area-inset-bottom) + 6.25rem)', animation: 'argus-toast-in .2s ease-out' }}>
       <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border border-amber-700/40 bg-neutral-900/95 px-4 py-3 shadow-2xl shadow-black/70 backdrop-blur-md">
         <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <p className="text-[14px] font-semibold text-[#fde68a]">{tt('{0} değişiklik uygulanmadı', count)}</p>
+          <p className="text-[14px] font-semibold text-amber-200">{tt('{0} değişiklik uygulanmadı', count)}</p>
           <p className="text-xs text-neutral-400">{tt("PC'de daha yeni hali var · Dokun, hangisi kalsın seç")}</p>
         </button>
-        <button onClick={() => ackSkipped()} aria-label={tt('Kapat')} className="shrink-0 px-1 text-lg leading-none text-neutral-500">
-          ×
+        <button onClick={() => ackSkipped()} aria-label={tt('Kapat')} className="shrink-0 h-9 w-9 -mr-2 flex items-center justify-center text-neutral-500">
+          <Icon name="close" className="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -140,7 +141,10 @@ export default function MobileStatusBar() {
         <div className="fixed inset-x-0 z-[200] flex justify-center pointer-events-none" style={{ top: 'calc(env(safe-area-inset-top) + 6px)' }}>
           {tappable ? (
             <button onClick={() => (repair ? setShowPair(true) : setShowPending(true))} className={`pointer-events-auto rounded-full border px-3 py-1 text-[11px] font-medium shadow-lg ${tone}`}>
-              {text} ›
+              <span className="inline-flex items-center gap-0.5">
+                {text}
+                <Icon name="chevronRight" className="h-3 w-3" />
+              </span>
             </button>
           ) : (
             <span className={`rounded-full border px-3 py-1 text-[11px] font-medium shadow-lg ${tone}`}>{text}</span>

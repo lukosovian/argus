@@ -5,6 +5,7 @@ import { useToast } from '../hooks/useToast'
 import ProfileSetupModal from './ProfileSetupModal'
 import { tt } from '../lib/i18n'
 import { useDialogFocus } from '../hooks/useDialogFocus'
+import { useEscape } from '../hooks/useEscape'
 import { MOBILE } from '../lib/mobile/ui'
 import { averageColor, darkTone, type RGB } from '../lib/imageColor'
 import MobileProfileHero, { LAST_PROFILE_KEY, useHeroSlides } from './mobile/MobileProfileHero'
@@ -101,12 +102,9 @@ export function switchProfile(profiles: Profile[], id: string, activeId: string 
   setActive(id)
 }
 
+// v1.28 (H2): çizgi kalem yerine uygulamanın dolgulu kalem ikonu
 function PencilIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-8 w-8">
-      <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  )
+  return <Icon name="pencil" className="h-8 w-8" />
 }
 
 // Netflix'teki "Kim izliyor?" ekranı — birden fazla profil arasından seçim yapılır.
@@ -210,13 +208,22 @@ export default function ProfilePicker({ onClose, embedded }: { onClose?: () => v
   async function handleDelete() {
     if (!editing || editing === 'new') return
     const profile = editing
+    // v1.28 (P1): geri dönüşü olmayan iş — köşedeki küçük kart değil, ortada açılan ve kendiliğinden kapanmayan pencere
     const ok = await confirm({
-      message: tt('"{0}" profilini silmek istediğine emin misin? Bu profile ait tüm arşivler ve kayıtlar da silinir.', profile.username),
-      confirmLabel: tt('Sil'),
+      modal: true,
+      title: tt('Profil silinsin mi?'),
+      message: tt('"{0}" profilini silmek istediğine emin misin? Bu geri alınamaz.', profile.username),
+      details: [tt('Profil: {0}', profile.username), tt('Bu profile ait bütün arşivler, kayıtlar, izleme geçmişi ve ayarlar da silinir.')],
+      confirmLabel: tt('Profili sil'),
       tone: 'danger',
     })
     if (!ok) return
-    await removeProfile(profile.id)
+    try {
+      await removeProfile(profile.id)
+    } catch (err) {
+      notify(err instanceof Error ? err.message : tt('Profil silinemedi.'), 'danger')
+      return
+    }
     setEditing(null)
     notify(tt('"{0}" profili silindi.', profile.username), 'success')
   }
@@ -365,6 +372,8 @@ function DesktopPicker({
   const current = slides[index]
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogFocus(dialogRef)
+  // v1.28 (H4): kapatılabilen (Vazgeç'i olan) seçici Esc ile de kapansın
+  useEscape(Boolean(onClose), () => onClose?.())
   const tile = 'relative h-32 w-32 rounded-lg overflow-hidden flex items-center justify-center transition duration-200'
   // Ekstralar › Kazanılan çerçeveler: çerçeveyi açmış profillerin izlediği sayısı (sunucudan)
   const [frames, setFrames] = useState<Record<string, number>>({})
@@ -463,11 +472,7 @@ function DesktopPicker({
               managing ? 'bg-white text-black hover:bg-white/85' : 'border border-white/70 text-white bg-black/30 backdrop-blur-sm hover:bg-white/15'
             }`}
           >
-            {!managing && (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-              </svg>
-            )}
+            {!managing && <Icon name="pencil" className="h-4 w-4" />}
             {managing ? tt('Bitti') : tt('Profil Yönetimi')}
           </button>
           {onClose && (

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MOBILE } from '../lib/mobile/ui'
 import type { Board, Mood, Row } from '../types'
 import { titleText, BUILTIN_MOODS } from '../types'
@@ -9,7 +10,11 @@ import { isScrolling } from '../lib/scrollGuard'
 import { useProfiles } from '../hooks/useProfiles'
 import { useThemeMode } from '../hooks/useThemeMode'
 import HoverPreviewVideo from './HoverPreviewVideo'
-import { gradientBorderStyle, BRAND_GRADIENT } from '../lib/theme'
+import { gradientBorderStyle, BRAND_GRADIENT, PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
+import ScrollRow from './ScrollRow'
+import ModalClose from './ModalClose'
+import { useEscape } from '../hooks/useEscape'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 import { conditionsKey, filterConditions, rowMatchesConditions } from '../lib/filters'
 import { tt } from '../lib/i18n'
 import Icon, { IconText } from './Icon'
@@ -36,54 +41,6 @@ function resolveMoodImageSrc(path: string, theme: 'dark' | 'light'): string {
 const REST_WIDTH = MOBILE ? 100 : 144
 const HOVER_WIDTH = 320
 const DAY_MS = 24 * 60 * 60 * 1000
-
-function ChevronDownIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-4 w-4"
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  )
-}
-
-function ChevronLeftIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-8 w-8"
-    >
-      <path d="m15 6-6 6 6 6" />
-    </svg>
-  )
-}
-
-function ChevronRightIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-8 w-8"
-    >
-      <path d="m9 6 6 6-6 6" />
-    </svg>
-  )
-}
 
 // Dinlenirken dikey bir afiş (Poster, yoksa kapak), üzerine gelince YATAY bir kutuya açılıp
 // (video varsa oynatılır, yoksa Banner/kapak görseli) altında başlık+bilgi şeridi belirir —
@@ -211,7 +168,7 @@ function MoodCard({
               className="shrink-0 h-7 w-7 flex items-center justify-center rounded-full text-white"
               title={tt('Daha fazla bilgi')}
             >
-              <ChevronDownIcon />
+              <Icon name="chevronDown" className="h-4 w-4" />
             </span>
           </div>
         )}
@@ -361,10 +318,10 @@ export default function MoodRow({
           <button
             onClick={() => scroll(-1)}
             title={tt('Sola kaydır')}
-            className="absolute left-1 top-1/2 -translate-y-1/2 z-30 text-white opacity-0 group-hover/row:opacity-100 hover:scale-110 transition"
+            className="absolute left-1 top-1/2 -translate-y-1/2 z-30 text-white opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:scale-110 transition"
             style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.9))' }}
           >
-            <ChevronLeftIcon />
+            <Icon name="chevronLeft" className="h-8 w-8" />
           </button>
         )}
         <div
@@ -401,10 +358,10 @@ export default function MoodRow({
           <button
             onClick={() => scroll(1)}
             title={tt('Sağa kaydır')}
-            className="absolute right-1 top-1/2 -translate-y-1/2 z-30 text-white opacity-0 group-hover/row:opacity-100 hover:scale-110 transition"
+            className="absolute right-1 top-1/2 -translate-y-1/2 z-30 text-white opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 hover:scale-110 transition"
             style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.9))' }}
           >
-            <ChevronRightIcon />
+            <Icon name="chevronRight" className="h-8 w-8" />
           </button>
         )}
       </div>
@@ -432,7 +389,9 @@ const FAN_STYLES: React.CSSProperties[] = [
 ]
 
 // Renkli mod kutuları: modun kendi görseli küçük bir dairede, adı, kaç yapım olduğu ve köşede yelpaze gibi
-// açılmış üç afiş. Kutuya tıklamak eskisi gibi o modun günlük seçtiği yapımı açar; afişler kendi yapımını açar.
+// açılmış üç afiş. v1.28: kutuda "34 yapım" yazıyordu ama tıklayınca tek rastgele yapım açılıyordu — artık kutuya
+// tıklayınca o modun bütün yapımları bir pencerede ızgara olarak açılıyor (içinde "Rastgele seç" düğmesi var);
+// köşedeki afişler eskisi gibi kendi yapımını açar.
 function MoodTiles({
   title,
   items,
@@ -453,6 +412,7 @@ function MoodTiles({
   const titleProp = board.properties.find((p) => p.id === board.titlePropertyId)
   const imgOf = (r: Row) => (posterProp && (r.values[posterProp.id] as string)) || (coverProp && (r.values[coverProp.id] as string)) || ''
   const nameOf = (r: Row) => (titleProp ? titleText(titleProp, r.values[titleProp.id]) : '')
+  const [openMoodId, setOpenMoodId] = useState<string | null>(null)
 
   // Her mod için havuz büyüklüğü ve yelpazedeki üç afiş (günün seçimi en önde)
   const tiles = useMemo(
@@ -462,31 +422,33 @@ function MoodTiles({
         const withImg = pool.filter((r) => r.id !== row.id && imgOf(r))
         const start = Math.max(0, pool.findIndex((r) => r.id === row.id))
         const others = [...withImg.slice(start), ...withImg.slice(0, start)].slice(0, 2)
-        return { mood, row, count: pool.length, fan: [...others.slice(0, 1), row, ...others.slice(1)].filter((r) => imgOf(r)) }
+        return { mood, row, pool, count: pool.length, fan: [...others.slice(0, 1), row, ...others.slice(1)].filter((r) => imgOf(r)) }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, rows, posterProp?.id, coverProp?.id],
   )
+  const openTile = openMoodId ? tiles.find((t) => t.mood.id === openMoodId) : undefined
 
   return (
     <div>
       {title && <h2 className={`${titleClass ?? 'text-xl font-semibold text-neutral-200'} mb-2`}>{title}</h2>}
-      <div className="no-scrollbar flex gap-3 overflow-x-auto -mx-4 px-4 pt-2 pb-3">
-        {tiles.map(({ mood, row, count, fan }) => {
+      {/* v1.28: yan oklu ortak şerit (kutular üstüne gelince yukarı kalkıp gölge saldığı için eski pay korunuyor) */}
+      <ScrollRow className="gap-3 -mx-4! px-4! pt-2 pb-3!" arrowTop="50%">
+        {tiles.map(({ mood, count, fan }) => {
           const k = moodColor(mood)
           return (
             <div
               key={mood.id}
               role="button"
               tabIndex={0}
-              onClick={() => onOpenDetail(row)}
+              onClick={() => setOpenMoodId(mood.id)}
               onKeyDown={(e) => {
                 if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
                 e.preventDefault()
-                onOpenDetail(row)
+                setOpenMoodId(mood.id)
               }}
-              title={nameOf(row)}
-              className="group relative h-[150px] w-[250px] shrink-0 cursor-pointer overflow-hidden rounded-2xl p-3.5 text-left text-white transition duration-300 hover:-translate-y-1"
+              title={tt('{0}: bütün yapımları gör', mood.name)}
+              className="group relative h-[150px] w-[250px] shrink-0 cursor-pointer overflow-hidden rounded-2xl p-3.5 text-left text-white transition duration-300 hover:-translate-y-1 focus-visible:-translate-y-1"
               style={{
                 background: `linear-gradient(135deg, color-mix(in srgb, ${k} 72%, #000), color-mix(in srgb, ${k} 22%, #0a0a0a))`,
                 border: `1px solid color-mix(in srgb, ${k} 45%, transparent)`,
@@ -523,7 +485,98 @@ function MoodTiles({
             </div>
           )
         })}
-      </div>
+      </ScrollRow>
+      {openTile && (
+        <MoodPoolModal
+          mood={openTile.mood}
+          pool={openTile.pool}
+          imgOf={imgOf}
+          nameOf={nameOf}
+          onClose={() => setOpenMoodId(null)}
+          onOpen={(r) => {
+            setOpenMoodId(null)
+            onOpenDetail(r)
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+// v1.28 (N1): bir modun bütün yapımları — afiş ızgarası + "Rastgele seç". Bir yapım seçilince pencere kapanıp
+// yapımın detayı açılır.
+function MoodPoolModal({
+  mood,
+  pool,
+  imgOf,
+  nameOf,
+  onClose,
+  onOpen,
+}: {
+  mood: Mood
+  pool: Row[]
+  imgOf: (r: Row) => string
+  nameOf: (r: Row) => string
+  onClose: () => void
+  onOpen: (r: Row) => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEscape(true, onClose)
+  useDialogFocus(ref)
+  return createPortal(
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm overflow-y-auto py-8 px-4" onClick={onClose}>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-label={mood.name}
+        onClick={(e) => e.stopPropagation()}
+        className="relative mx-auto max-w-5xl rounded-2xl border border-neutral-800 bg-neutral-900 p-5 shadow-2xl"
+      >
+        <div className="flex flex-wrap items-center gap-3 pr-12">
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full"
+            style={{ background: `color-mix(in srgb, ${moodColor(mood)} 60%, #000)` }}
+          >
+            {mood.image ? <img src={mood.image} alt="" className="h-7 w-7 object-contain" /> : <Icon name="smile" className="h-5 w-5 text-white" />}
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-xl font-semibold text-neutral-50 truncate">{mood.name}</h2>
+            <p className="text-sm text-neutral-400">{tt('{0} yapım', pool.length)}</p>
+          </div>
+          {pool.length > 1 && (
+            <button
+              type="button"
+              onClick={() => onOpen(pool[Math.floor(Math.random() * pool.length)])}
+              style={primaryButtonStyle}
+              className={`ml-auto inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg ${PRIMARY_BUTTON}`}
+            >
+              <Icon name="dice" className="h-4 w-4" />
+              {tt('Rastgele seç')}
+            </button>
+          )}
+        </div>
+        <ModalClose onClick={onClose} className="absolute top-4 right-4" />
+        <div className="mt-5 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(7.5rem, 1fr))' }}>
+          {pool.map((r) => {
+            const img = imgOf(r)
+            const name = nameOf(r)
+            return (
+              <button key={r.id} type="button" onClick={() => onOpen(r)} title={name} className="group text-left">
+                <span className="relative block aspect-[2/3] overflow-hidden rounded-lg bg-neutral-800 ring-1 ring-neutral-800 transition group-hover:ring-neutral-500 group-focus-visible:ring-neutral-300">
+                  {img ? (
+                    <img src={img} alt={name} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                  ) : (
+                    <span className="absolute inset-0 flex items-center justify-center p-2 text-center text-xs text-neutral-400">{name}</span>
+                  )}
+                </span>
+                <span className="mt-1.5 block truncate text-xs text-neutral-300">{name}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }

@@ -9,6 +9,8 @@ import { useDialogFocus } from '../hooks/useDialogFocus'
 import { useHomeSettings } from '../hooks/useHomeSettings'
 import { useProfiles } from '../hooks/useProfiles'
 import ToggleSwitch from './ToggleSwitch'
+import ModalClose from './ModalClose'
+import { useToast } from '../hooks/useToast'
 import { ArchivePick, AvatarTabs, CropEditor } from './AvatarExtras'
 
 // `profile` dışarıdan (zaten yüklenmiş bir listeden) veriliyor — bileşenin kendisi profili
@@ -37,6 +39,9 @@ export default function ProfileSetupModal({
   const own = !profile || profile.id === activeProfileId
   const ext = own ? (settings.extras ?? {}) : {}
   const [cropSrc, setCropSrc] = useState<string | null>(null)
+  // v1.28 (P5): 1-3 haneli PIN'de Kaydet sessizce hiçbir şey yapmıyordu — artık uyarı çıkıyor
+  const [pinError, setPinError] = useState(false)
+  const { notify } = useToast()
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogFocus(dialogRef)
   useEscape(!!onCancel, () => onCancel?.())
@@ -54,14 +59,20 @@ export default function ProfileSetupModal({
   }
 
   async function handleSave() {
-    if (!username.trim() || (pin && !/^\d{4}$/.test(pin))) return
-    setBusy(true)
+    if (!username.trim()) return
     if (pin && !/^\d{4}$/.test(pin)) {
-      setBusy(false)
+      setPinError(true)
       return
     }
-    await onSave({ username: username.trim(), photo, pin: pin || '', kid })
-    setBusy(false)
+    setBusy(true)
+    // P5: kaydetme hata verirse düğme "Kaydediliyor..."da takılı kalmasın
+    try {
+      await onSave({ username: username.trim(), photo, pin: pin || '', kid })
+    } catch (err) {
+      notify(err instanceof Error ? err.message : tt('Profil kaydedilemedi.'), 'danger')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -76,15 +87,7 @@ export default function ProfileSetupModal({
       >
         <div className="flex items-start justify-between mb-1">
           <h2 className="text-lg font-semibold text-neutral-50">{profile ? tt('Profili Düzenle') : tt('Profil Oluştur')}</h2>
-          {onCancel && (
-            <button
-              onClick={onCancel}
-              aria-label={tt('Kapat')}
-              className="h-8 w-8 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 flex items-center justify-center text-neutral-400 hover:text-neutral-50 text-lg leading-none transition"
-            >
-              ×
-            </button>
-          )}
+          {onCancel && <ModalClose onClick={onCancel} />}
         </div>
         <p className="text-neutral-500 text-sm mb-5">{tt('Bir kullanıcı adı ve istersen bir profil fotoğrafı seç.')}</p>
 
@@ -144,15 +147,21 @@ export default function ProfileSetupModal({
               value={pin}
               inputMode="numeric"
               maxLength={4}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={(e) => {
+                setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                setPinError(false)
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && handleSave()}
               placeholder="••••"
-              className={`w-full rounded-lg bg-neutral-800 border px-3 py-2 text-neutral-100 outline-none text-sm tracking-[0.4em] ${pin && pin.length !== 4 ? 'border-amber-500' : 'border-neutral-700 focus:border-[#00c0fa]'}`}
+              aria-invalid={pinError}
+              className={`w-full rounded-lg bg-neutral-800 border px-3 py-2 text-neutral-100 outline-none text-sm tracking-[0.4em] ${pinError ? 'border-rose-500' : pin && pin.length !== 4 ? 'border-amber-500' : 'border-neutral-700 focus:border-[#00c0fa]'}`}
             />
+            {pinError && <span role="alert" className="block text-[11px] text-rose-400 mt-1">{tt('PIN 4 haneli olmalı (ya da boş bırak).')}</span>}
           </label>
           <div className="flex items-end justify-between gap-2 pb-1">
             <span className="text-sm text-neutral-300">
               {tt('Çocuk profili')}
-              <span className="block text-[11px] text-neutral-500">{tt('13+ ve üstü yapımlar görünmez')}</span>
+              <span className="block text-[11px] text-neutral-500">{tt('13+ yapımlar görünmez')}</span>
             </span>
             <ToggleSwitch checked={kid} onChange={setKid} label={tt('Çocuk profili')} />
           </div>

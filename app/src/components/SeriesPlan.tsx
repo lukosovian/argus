@@ -5,6 +5,8 @@ import { episodeKey, todayIso } from '../types'
 import { useProfiles } from '../hooks/useProfiles'
 import { notifyDataChanged } from '../lib/dataEvents'
 import { tt } from '../lib/i18n'
+import { useToast } from '../hooks/useToast'
+import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 
 // Ekstralar › Dizi bitirme planı (v1.23.4): "X günde bitir" — çıkmış ama izlenmemiş bölümler kalan günlere bölünür,
 // izledikçe (ya da geride kalınca) her gün yeniden hesaplanır; takvimde de görünür (bkz. Takvim, planEvents).
@@ -42,6 +44,7 @@ export function planDays(plan: { end: string }, remaining: number, watchedToday:
 
 export default function SeriesPlan({ rowId, seasons, watched }: { rowId: string; seasons: Season[]; watched: Record<string, string[]> }) {
   const { activeProfileId } = useProfiles()
+  const { notify } = useToast()
   const url = `/api/profiles/${activeProfileId}/planlar`
   const [plans, setPlans] = useState<Plans | null>(null)
   const [days, setDays] = useState(7)
@@ -54,8 +57,20 @@ export default function SeriesPlan({ rowId, seasons, watched }: { rowId: string;
   const today = todayIso()
   const remaining = remainingEpisodes(seasons, watched, today)
   const watchedToday = Object.values(watched).filter((l) => l.some((d) => d.startsWith(today))).length
+  // v1.28 (A13): kayıt sonucu kontrol edilmiyordu — PC kapalıyken telefonda plan ekranda kurulmuş görünüp kayboluyordu.
+  // Artık kaydedilemezse uyarı çıkar ve ekran değişmez (telefonda PC yokken plan bekleyen değişiklik olarak sıraya girer).
   async function save(p: { start: string; end: string } | null) {
-    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rowId, plan: p }) })
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rowId, plan: p }) })
+      if (!r.ok) {
+        const e = await r.json().catch(() => null)
+        throw new Error(typeof e?.error === 'string' ? e.error : '')
+      }
+    } catch (e) {
+      const why = e instanceof Error && e.message ? ` ${e.message}` : ''
+      notify((p ? tt('Plan kaydedilemedi.') : tt('Plan kaldırılamadı.')) + why, 'danger')
+      return
+    }
     setPlans((ps) => {
       const n = { ...(ps ?? {}) }
       if (p) n[rowId] = p
@@ -80,7 +95,7 @@ export default function SeriesPlan({ rowId, seasons, watched }: { rowId: string;
             </button>
           ))}
         </span>
-        <button onClick={() => save({ start: today, end: addDays(today, days - 1) })} className="ml-auto text-xs font-semibold rounded-lg px-3 py-1.5 text-white" style={{ background: 'linear-gradient(90deg,#7c3aed,#c084fc)' }}>
+        <button onClick={() => save({ start: today, end: addDays(today, days - 1) })} style={primaryButtonStyle} className={`ml-auto text-xs rounded-lg px-3 py-1.5 ${PRIMARY_BUTTON}`}>
           {tt('{0} günde bitir', days)}
         </button>
       </div>

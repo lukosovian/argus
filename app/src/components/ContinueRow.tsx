@@ -7,6 +7,7 @@ import { notifyDataChanged, onDataChanged } from '../lib/dataEvents'
 import { isName, STATUS_NAMES } from '../lib/names'
 import { tt, EP } from '../lib/i18n'
 import Icon from './Icon'
+import ScrollRow from './ScrollRow'
 import { useToast } from '../hooks/useToast'
 import { MOBILE } from '../lib/mobile/ui'
 import { useAmbientTint } from '../hooks/useAmbientTint'
@@ -158,7 +159,7 @@ export default function ContinueRow({
         <h2 className={titleClass ?? 'text-xl font-semibold text-neutral-200'}>{tt('Kaldığın yerden')}</h2>
         <span className="text-xs text-neutral-500">{tt('izlediğin ve yarım bıraktıkların')}</span>
       </div>
-      <div className="no-scrollbar flex gap-3 overflow-x-auto -mx-4 px-4 pt-1 pb-3">
+      <ScrollRow className="gap-3 -mx-4! px-4! pt-1 pb-3!" arrowTop="40%">
         {list.map((row) => {
           const title = titleProp ? titleText(titleProp, row.values[titleProp.id]) : ''
           const fallback = [coverProp, bannerProp, posterProp].map((p) => (p ? (row.values[p.id] as string) : '')).find(Boolean) ?? ''
@@ -184,7 +185,7 @@ export default function ContinueRow({
             />
           )
         })}
-      </div>
+      </ScrollRow>
     </div>
   )
 }

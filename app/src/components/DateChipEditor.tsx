@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatEntry, isFullDate, isUnknownDate, makeEntry, parseEntry, UNKNOWN_DATE } from '../lib/dateRange'
 import { tt, monthNames, dayNames } from '../lib/i18n'
+import Icon from './Icon'
 
 const TR_MONTHS = monthNames()
 const TR_DAYS = dayNames('two')
@@ -56,11 +57,14 @@ export function MiniCalendar({
   rangeStart,
   onPick,
   initial,
+  noFuture = false,
 }: {
   selected: { start: string; end?: string | null } | null
   rangeStart: string | null
   onPick: (d: string) => void
   initial: string
+  // v1.28 (P6): izleme tarihinde gelecek günler seçilemesin (soluk ve tıklanamaz)
+  noFuture?: boolean
 }) {
   const [cursor, setCursor] = useState(() => ({ y: Number(initial.slice(0, 4)), m: Number(initial.slice(5, 7)) - 1 }))
   const [mode, setMode] = useState<'days' | 'months' | 'years'>('days')
@@ -82,8 +86,8 @@ export function MiniCalendar({
   return (
     <div className="rounded-lg border border-neutral-700 bg-neutral-900 p-2 select-none">
       <div className="flex items-center justify-between mb-1.5">
-        <button type="button" className={nav} onClick={() => (mode === 'days' ? shift(-1) : mode === 'months' ? setCursor({ ...cursor, y: cursor.y - 1 }) : setCursor({ ...cursor, y: cursor.y - 12 }))}>
-          ‹
+        <button type="button" aria-label={tt('Önceki')} className={`${nav} inline-flex items-center justify-center`} onClick={() => (mode === 'days' ? shift(-1) : mode === 'months' ? setCursor({ ...cursor, y: cursor.y - 1 }) : setCursor({ ...cursor, y: cursor.y - 12 }))}>
+          <Icon name="chevronLeft" className="h-4 w-4" />
         </button>
         <button
           type="button"
@@ -93,8 +97,8 @@ export function MiniCalendar({
         >
           {mode === 'days' ? `${TR_MONTHS[cursor.m]} ${cursor.y}` : mode === 'months' ? cursor.y : `${yearsFrom} – ${yearsFrom + 11}`}
         </button>
-        <button type="button" className={nav} onClick={() => (mode === 'days' ? shift(1) : mode === 'months' ? setCursor({ ...cursor, y: cursor.y + 1 }) : setCursor({ ...cursor, y: cursor.y + 12 }))}>
-          ›
+        <button type="button" aria-label={tt('Sonraki')} className={`${nav} inline-flex items-center justify-center`} onClick={() => (mode === 'days' ? shift(1) : mode === 'months' ? setCursor({ ...cursor, y: cursor.y + 1 }) : setCursor({ ...cursor, y: cursor.y + 12 }))}>
+          <Icon name="chevronRight" className="h-4 w-4" />
         </button>
       </div>
 
@@ -146,14 +150,19 @@ export function MiniCalendar({
             const d = iso(cursor.y, cursor.m, i + 1)
             const edge = d === lo || d === hi
             const inRange = lo && hi && d > lo && d < hi
+            const blocked = noFuture && d > today
             return (
               <button
                 key={d}
                 type="button"
+                disabled={blocked}
+                title={blocked ? tt('Gelecekteki bir gün izleme tarihi olamaz') : undefined}
                 onClick={() => onPick(d)}
                 onMouseEnter={() => setHover(d)}
                 className={`h-7 rounded-md text-xs tabular-nums transition ${
-                  edge
+                  blocked
+                    ? 'text-neutral-700 cursor-not-allowed'
+                    : edge
                     ? 'bg-[#00c0fa] text-white font-semibold'
                     : inRange
                       ? 'bg-[#00c0fa]/20 text-neutral-100'
@@ -186,10 +195,13 @@ export default function DateChipEditor({
   allowRange = false,
   allowApprox = false,
   autoFocus = false,
+  allowFuture = false,
 }: {
   dates: string[]
   onChange: (dates: string[]) => void
   autoFocus?: boolean
+  // v1.28 (P6): bu düzenleyici izleme tarihleri için — gelecek günler varsayılan olarak seçilemez
+  allowFuture?: boolean
   allowRange?: boolean
   // "Sadece yıl" ve "Hatırlamıyorum" düğmeleri (İzleme Tarihi gibi alanlarda; bkz. lib/dateRange.ts)
   allowApprox?: boolean
@@ -226,7 +238,11 @@ export default function DateChipEditor({
   const [autoFocusType] = useState(() => autoFocus && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: coarse)').matches)
   const typedStart = parseTypedDate(typeStart)
   const typedEnd = rangeOn && allowRange ? parseTypedDate(typeEnd) : null
-  const typeValid = Boolean(typedStart) && (!(rangeOn && allowRange) || Boolean(typedEnd))
+  const todayStr = todayIso()
+  const future = (d: string | null) => !allowFuture && Boolean(d) && d! > todayStr
+  const typeValid = Boolean(typedStart) && (!(rangeOn && allowRange) || Boolean(typedEnd)) && !future(typedStart) && !future(typedEnd)
+  // P6: son silinen tarih — düzenleyici açıkken "Geri al" ile geri gelir
+  const [removed, setRemoved] = useState<{ entry: string; at: number } | null>(null)
   function saveTyped() {
     if (!typeValid || !typedStart) return
     if (rangeOn && allowRange && typedEnd) {
@@ -247,6 +263,7 @@ export default function DateChipEditor({
   // değer listeden silinip yeniden ekleniyordu, ikinci giriş birincinin yerine geçiyordu. Düzenlemede de
   // sadece düzenlenen TEK öğe değişir (aynısından iki tane varsa diğeri kalır).
   function save(entry: string) {
+    setRemoved(null)
     const at = editing !== null ? dates.indexOf(editing) : -1
     const rest = at >= 0 ? dates.filter((_, j) => j !== at) : [...dates]
     // "?" (hatırlamıyorum) tek olur; iki tane bilinmeyen izleme anlamsız
@@ -294,6 +311,23 @@ export default function DateChipEditor({
 
   return (
     <div className="space-y-2">
+      {removed && (
+        <div role="status" className="flex items-center justify-between gap-2 rounded-md bg-neutral-800/70 px-2.5 py-1 text-[11px] text-neutral-300">
+          <span className="min-w-0 truncate">{tt('{0} silindi', formatEntry(removed.entry, fmt))}</span>
+          <button
+            type="button"
+            onClick={() => {
+              const next = [...dates]
+              next.splice(Math.min(removed.at, next.length), 0, removed.entry)
+              onChange(next.sort())
+              setRemoved(null)
+            }}
+            className="shrink-0 font-semibold text-[#00c0fa] hover:underline"
+          >
+            {tt('Geri al')}
+          </button>
+        </div>
+      )}
       {sorted.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {sorted.map((d, idx) => {
@@ -333,11 +367,14 @@ export default function DateChipEditor({
                     // Sadece tıklanan tarih silinsin — aynı tarihten iki tane varsa (ör. iki "2019" tekrar izleme) ikisi birden gitmesin.
                     const at = dates.indexOf(d)
                     onChange(dates.filter((_, j) => j !== at))
+                    setRemoved({ entry: d, at })
                   }}
                   title={tt('Bu tarihi sil')}
-                  className="h-4 w-4 flex items-center justify-center rounded-full text-neutral-500 hover:text-neutral-50 hover:bg-neutral-700 transition"
+                  aria-label={tt('Bu tarihi sil')}
+                  // v1.28 (P6): silme hedefi büyüdü (eskiden 16 piksellik "×")
+                  className="-my-1 h-6 w-6 flex items-center justify-center rounded-full text-neutral-500 hover:text-neutral-50 hover:bg-neutral-700 transition"
                 >
-                  ×
+                  <Icon name="close" className="h-3 w-3" />
                 </button>
               </span>
             )
@@ -418,6 +455,7 @@ export default function DateChipEditor({
         selected={editing ? parseEntry(editing) : null}
         rangeStart={pendingStart}
         onPick={pick}
+        noFuture={!allowFuture}
       />
 
       <div className="flex flex-wrap items-center gap-1.5">

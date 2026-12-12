@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useProfiles } from '../../hooks/useProfiles'
 import { useToast } from '../../hooks/useToast'
 import { api } from '../../lib/api'
-import { PRIMARY_BUTTON, primaryButtonStyle } from '../../lib/theme'
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, primaryButtonStyle } from '../../lib/theme'
 import { tt } from '../../lib/i18n'
 import { LineSkeleton } from '../Skeleton'
 
@@ -29,8 +29,26 @@ export default function ApiPanel() {
         setKey(tmdbApiKey)
         setSaved(tmdbApiKey)
       })
+      // v1.28: okunamazsa sessiz kalmasın (eskiden yakalanmıyordu)
+      .catch((e) => notify(e instanceof Error ? e.message : tt('API anahtarı okunamadı.'), 'danger'))
       .finally(() => setLoading(false))
-  }, [activeProfileId])
+  }, [activeProfileId, notify])
+
+  // v1.28: "Dene" — kayıtlı anahtarla TMDB'den küçük bir şey (tür listesi) istenir; gelirse anahtar çalışıyor.
+  const [testing, setTesting] = useState(false)
+  async function handleTest() {
+    setTesting(true)
+    try {
+      const r = await api.getTmdbGenres('movie')
+      if (r.needsApiKey) notify(tt('Kayıtlı bir anahtar yok.'), 'danger')
+      else if (r.genres.length > 0) notify(tt('Anahtar çalışıyor, TMDB bağlantısı tamam.'), 'success')
+      else notify(tt('TMDB bu anahtarı kabul etmedi ya da TMDB\'ye ulaşılamadı. Anahtarı kontrol edip tekrar dene.'), 'danger')
+    } catch (e) {
+      notify(e instanceof Error ? e.message : tt('Denenemedi.'), 'danger')
+    } finally {
+      setTesting(false)
+    }
+  }
 
   async function handleSave() {
     setBusy(true)
@@ -102,6 +120,16 @@ export default function ApiPanel() {
             >
               {busy ? tt('Kaydediliyor...') : tt('Kaydet')}
             </button>
+            {saved && (
+              <button
+                onClick={handleTest}
+                disabled={dirty || testing}
+                title={dirty ? tt('Önce kaydet') : tt('Kayıtlı anahtarı TMDB\'de dene')}
+                className={`ml-2 text-sm px-4 py-2 rounded-lg ${SECONDARY_BUTTON}`}
+              >
+                {testing ? tt('Deneniyor...') : tt('Dene')}
+              </button>
+            )}
           </>
         )}
       </div>

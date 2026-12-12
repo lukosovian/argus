@@ -5,7 +5,9 @@ import { tt } from '../../lib/i18n'
 import PageSkeleton from '../../components/Skeleton'
 import EmptyState from '../../components/EmptyState'
 import Icon from '../../components/Icon'
-import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG } from '../../components/oyun/GameShell'
+import { FinishInfo, GameShell, useFinish, type Finish, PRIMARY_BTN, PRIMARY_BG, useChoiceKeys } from '../../components/oyun/GameShell'
+import { CHIP_OFF, CHIP_ON } from '../../lib/theme'
+import { Link } from 'react-router-dom'
 import { MOBILE } from '../../lib/mobile/ui'
 
 // G1 Hangisi daha yüksek? (v1.24): iki yapım yan yana; puan (senin verdiğin), çıkış yılı (hangisi daha yeni) ya da süre
@@ -19,7 +21,18 @@ const modes = (): { id: Mode; label: string; q: string }[] => [
   { id: 'sure', label: tt('Süre'), q: tt('Hangisi daha uzun?') },
 ]
 const val = (m: Mode, x: GameItem) => (m === 'puan' ? x.score : m === 'yil' ? x.year : x.series ? null : x.runtime)
-const show = (m: Mode, v: number) => (m === 'puan' ? `★ ${v.toFixed(1)}` : m === 'yil' ? String(v) : tt('{0} dk', v))
+// v1.28: ★ yazı karakteri yerine dolgulu yıldız ikonu
+const show = (m: Mode, v: number) =>
+  m === 'puan' ? (
+    <span className="inline-flex items-center gap-1">
+      <Icon name="star" className="h-[0.8em] w-[0.8em]" />
+      {v.toFixed(1)}
+    </span>
+  ) : m === 'yil' ? (
+    String(v)
+  ) : (
+    tt('{0} dk', v)
+  )
 
 export default function HangisiYuksek() {
   const { pool, loading } = useArchive()
@@ -88,6 +101,9 @@ export default function HangisiYuksek() {
     }
   }
 
+  // v1.28: 1 / 2 tuşlarıyla (soldaki / sağdaki) seçim
+  useChoiceKeys(Boolean(pair) && !over && picked === null, 2, pick)
+
   if (loading) return <PageSkeleton />
   const MODES = modes()
   const m = MODES.find((x) => x.id === mode)!
@@ -110,7 +126,7 @@ export default function HangisiYuksek() {
                 <button
                   key={x.id}
                   onClick={() => setMode(x.id)}
-                  className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${mode === x.id ? 'border-[#00c0fa] bg-[#00c0fa]/12 text-white' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+                  className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${mode === x.id ? CHIP_ON : CHIP_OFF}`}
                 >
                   {x.label}
                 </button>
@@ -118,7 +134,13 @@ export default function HangisiYuksek() {
             </div>
           </div>
           {items.length < 4 ? (
-            <EmptyState art="kayit" title={tt('Yeterli yapım yok')} text={tt('Bu oyun için en az 4 yapımda bu bilgi (puan, yıl ya da süre) dolu olmalı.')} />
+            <EmptyState art="kayit" compact title={tt('Yeterli yapım yok')} text={tt('Bu oyun için en az 4 yapımda bu bilgi (puan, yıl ya da süre) dolu olmalı.')}>
+              {/* v1.28: takılı kalmasın — arşive gidip eksikleri doldurabilsin */}
+              <Link to="/arsivlerim" className="inline-flex items-center gap-1.5 rounded-full border border-neutral-700 px-4 py-2 text-sm text-neutral-200 hover:border-neutral-500 hover:text-neutral-50 transition">
+                <Icon name="grid" className="h-4 w-4" />
+                {tt('Arşivlerime git')}
+              </Link>
+            </EmptyState>
           ) : (
             <button onClick={start} className={PRIMARY_BTN} style={PRIMARY_BG}>
               <Icon name="play" className="h-4 w-4" />

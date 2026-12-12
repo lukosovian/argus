@@ -6,6 +6,7 @@ import { filterConditions, withConditions } from '../lib/filters'
 import MultiFilterEditor from './MultiFilterEditor'
 import GenreTriPicker from './GenreTriPicker'
 import { choiceClass } from './settings/SettingsUi'
+import ToggleSwitch from './ToggleSwitch'
 import { tt } from '../lib/i18n'
 
 // Ne İzlesem'in havuz ayarları (nereden, hangi filtreyle, hangi yıllardan). Kullanıcı "Ne İzlesem'in
@@ -316,15 +317,15 @@ export default function PickerPoolEditor({
       </div>
 
       <div className="space-y-2">
-        <label className="flex items-center justify-between gap-2 text-xs text-neutral-400">
+        {/* v1.28 (P7): tarayıcının onay kutusu yerine uygulamanın kendi aç/kapa düğmesi */}
+        <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
           <span>{tt('Sadece platformlarımda izlenebilenler')}</span>
-          <input
-            type="checkbox"
+          <ToggleSwitch
             checked={Boolean(settings.randomPickerOnlyMine)}
-            onChange={(e) => onSave({ ...settings, randomPickerOnlyMine: e.target.checked })}
-            className="accent-[#00c0fa] h-4 w-4"
+            onChange={(v) => onSave({ ...settings, randomPickerOnlyMine: v })}
+            label={tt('Sadece platformlarımda izlenebilenler')}
           />
-        </label>
+        </div>
         {settings.randomPickerOnlyMine && (
           <>
             <MyPlatformsPicker value={settings.myPlatforms ?? []} onChange={(myPlatforms) => onSave({ ...settings, myPlatforms })} />

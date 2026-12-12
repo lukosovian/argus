@@ -82,6 +82,9 @@ export default function AnchoredMenu({
     function handlePointerDown(e: MouseEvent) {
       const target = e.target as Node
       if (panelRef.current?.contains(target)) return
+      // v1.28 (A9): menüden açılan onay kartına (useToast, data-toast) tıklamak "dışarı tıklama" sayılmasın —
+      // "Sil"e basınca menü kapanıp onay boşa gidiyordu.
+      if (target instanceof Element && target.closest('[data-toast]')) return
       if (anchorRef?.current?.contains(target)) return
       for (const child of childPanels) if (child.contains(target)) return
       onClose()

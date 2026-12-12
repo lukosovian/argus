@@ -22,6 +22,7 @@ import Select from '../Select'
 import { BRAND_TEXT } from '../../lib/theme'
 import { PanelHeader, SettingsSection, SettingsTabs, choiceClass } from './SettingsUi'
 import { tt } from '../../lib/i18n'
+import { useToast } from '../../hooks/useToast'
 import { PickerExtras } from './ExtraSettings'
 import { SERIES_SPOT_DEFAULTS, SERIES_SPOT_EVERY } from '../home/SeriesSpotlight'
 
@@ -334,6 +335,7 @@ export default function HomeSettingsPanel() {
   const { boards } = useBoards()
   const { settings, saveSettings } = useHomeSettings()
   const board = boards.find((b) => b.id === settings.boardId)
+  const { notify } = useToast()
   const [tab, setTab] = useState<TabId>(() => {
     const a = new URLSearchParams(window.location.search).get('alt')
     return TABS.some((t) => t.id === a) ? (a as TabId) : 'gorunum'
@@ -346,6 +348,10 @@ export default function HomeSettingsPanel() {
     // gelemiyor" gibi görünüyordu (satır sayısı 0 olunca satırın kendisi hiç render edilmiyor).
     // `seeded: false` + boş `moods` ile AnaSayfa.tsx'teki seed effect'i yeni arşive göre otomatik
     // yeniden dolduruyor; enabled/title/position (görünüm tercihleri, arşive bağlı değil) korunuyor.
+    if ((id || null) === (settings.boardId ?? null)) return
+    // v1.28 (A7): bu sıfırlama sessizdi — kullanıcı ana arşivi yanlışlıkla değiştirince bütün düzeni gidiyordu.
+    // Artık ne sıfırlandığı söyleniyor ve "Geri al" eski ayarların hepsini (eski arşiv dahil) geri getiriyor.
+    const previous = settings
     await saveSettings({
       ...settings,
       boardId: id || null,
@@ -361,6 +367,9 @@ export default function HomeSettingsPanel() {
         moods: [],
         seeded: false,
       },
+    })
+    notify(tt('Ana arşiv değişti: bölümler, satır sırası, vitrin, Ne İzlesem süzgeci ve ruh halleri yeni arşive göre sıfırlandı.'), 'info', {
+      action: { label: tt('Geri al'), onClick: () => saveSettings(previous) },
     })
   }
 

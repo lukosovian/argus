@@ -52,35 +52,37 @@ const HANDLE_PAD_LEFT = 44
 const HANDLE_COLUMN_WIDTH = 92 + HANDLE_PAD_LEFT - 6
 const INLINE_TYPES = new Set<PropertyType>(['text', 'number', 'date', 'url', 'longtext'])
 
+// v1.28: bağlantı hücreleri hep "Link" yazıyordu; artık sitenin kısa adı görünüyor (bilinenler güzel adla,
+// diğerleri alan adıyla)
+const SITE_NAMES: [RegExp, string][] = [
+  [/(^|\.)youtube\.com$|(^|\.)youtu\.be$/, 'YouTube'],
+  [/(^|\.)imdb\.com$/, 'IMDb'],
+  [/(^|\.)netflix\.com$/, 'Netflix'],
+  [/(^|\.)wikipedia\.org$/, 'Wikipedia'],
+  [/(^|\.)themoviedb\.org$/, 'TMDB'],
+  [/(^|\.)letterboxd\.com$/, 'Letterboxd'],
+  [/(^|\.)primevideo\.com$/, 'Prime Video'],
+  [/(^|\.)disneyplus\.com$/, 'Disney+'],
+]
+function siteLabel(url: string): string {
+  let host = ''
+  try {
+    host = new URL(/^[a-z]+:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase()
+  } catch {
+    return tt('Link')
+  }
+  host = host.replace(/^www\./, '')
+  for (const [re, name] of SITE_NAMES) if (re.test(host)) return name
+  return host || tt('Link')
+}
+
+// v1.28: çizgi ikonlar ortak dolgulu ikonlara geçti (kullanıcı dolgulu ikonları seviyor)
 function RefreshIcon({ spinning }: { spinning?: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`h-3.5 w-3.5 ${spinning ? 'animate-spin' : ''}`}
-    >
-      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-      <path d="M3 3v5h5" />
-      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-      <path d="M16 16h5v5" />
-    </svg>
-  )
+  return <Icon name="refresh" className={`h-3.5 w-3.5 ${spinning ? 'animate-spin' : ''}`} />
 }
 
 function TrashIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
-      <path d="M3 6h18" />
-      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-      <line x1="10" y1="11" x2="10" y2="17" />
-      <line x1="14" y1="11" x2="14" y2="17" />
-    </svg>
-  )
+  return <Icon name="trash" className="h-3.5 w-3.5" />
 }
 
 function DragHandleIcon() {
@@ -97,29 +99,15 @@ function DragHandleIcon() {
 }
 
 function PlusIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  )
+  return <Icon name="plus" className="h-3.5 w-3.5" />
 }
 
 function CopyIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
-      <rect x="9" y="9" width="12" height="12" rx="2" />
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    </svg>
-  )
+  return <Icon name="layers" className="h-3.5 w-3.5" />
 }
 
 function EyeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
-      <path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  )
+  return <Icon name="eye" className="h-3.5 w-3.5" />
 }
 
 // Notion'daki gibi: satırın en solundaki altı-noktalı tutamaç, tıklanınca o satırla ilgili
@@ -353,9 +341,10 @@ function RowMenu({
                       setOpen(false)
                       onShowHistory()
                     }}
-                    className="pt-0.5 text-[#00c0fa] hover:underline"
+                    className="inline-flex items-center gap-0.5 pt-0.5 text-[#00c0fa] hover:underline"
                   >
-                    {tt('Tüm geçmişi ›')}
+                    {tt('Tüm geçmişi')}
+                    <Icon name="chevronRight" className="h-3 w-3" />
                   </button>
                 )}
               </div>
@@ -597,9 +586,11 @@ function Cell({
         target="_blank"
         rel="noreferrer"
         onClick={(e) => e.stopPropagation()}
-        className="text-sky-400 hover:underline"
+        title={value as string}
+        className="inline-flex max-w-full items-center gap-1 text-[#7fdcff] hover:underline"
       >
-        {tt('Link')}
+        <Icon name="link" className="h-3 w-3 shrink-0" />
+        <span className="truncate">{siteLabel(value as string)}</span>
       </a>
     )
   }
@@ -1252,6 +1243,19 @@ const BoardTable = forwardRef<
   const [activeCell, setActiveCell] = useState<{ rowId: string; propertyId: string } | null>(null)
   const navByKey = useRef(false)
   const tableRootRef = useRef<HTMLDivElement>(null)
+  // Seçim çubuğunun gerçek yüksekliği (dar pencerede iki satır olabiliyor) — başlık satırı bunun altına yapışır
+  const selBarRef = useRef<HTMLDivElement>(null)
+  const [selBarH, setSelBarH] = useState(40)
+  const hasSelection = selectedRowIds.size > 0
+  useLayoutEffect(() => {
+    const el = selBarRef.current
+    if (!hasSelection || !el) return
+    const measure = () => setSelBarH(el.offsetHeight)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [hasSelection])
   const navCols = useMemo(
     () => [
       ...board.properties.filter((p) => p.id === board.titlePropertyId),
@@ -1657,7 +1661,9 @@ const BoardTable = forwardRef<
     // data-table-busy: bir hücre düzenleyicisi ya da sütun menüsü açıkken BoardView'ın "/" ve "N" kısayolları susar
     <div ref={tableRootRef} data-table-busy={editingCell || menuFor || showAddCol ? '1' : undefined}>
       {selectedRowIds.size > 0 && (
-        <div className="sticky top-16 z-20 flex items-center gap-3 bg-neutral-900 border border-neutral-800 rounded-t-xl px-4 py-2.5">
+        // v1.28: dar pencerede düğmeler alt satıra geçsin (flex-wrap); çubuğun gerçek yüksekliği ölçülüp başlık
+        // satırı hemen altına yapışıyor — eskiden sabit 104px'ti, çubuk iki satır olunca başlığın üstüne biniyordu.
+        <div ref={selBarRef} className="sticky top-16 z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-neutral-900 border border-neutral-800 rounded-t-xl px-4 py-2.5">
           <p className="text-sm text-neutral-300">
             <span className="font-medium text-neutral-50">{selectedRowIds.size}</span>{' '}{tt('kayıt seçili')}
             {selectedRowIds.size > 1 && <span className="text-neutral-500">{' '}{tt('· seçili birinde bir hücreyi değiştirirsen hepsine uygulanır')}</span>}
@@ -1705,8 +1711,9 @@ const BoardTable = forwardRef<
         onScroll={(e) => syncScrollLeft(e.currentTarget)}
         onWheel={handleTableWheel}
         className={`sticky z-10 overflow-x-auto no-scrollbar bg-neutral-900 border border-neutral-800 ${
-          selectedRowIds.size > 0 ? 'top-[104px] border-t-0' : 'top-16 rounded-t-xl'
+          selectedRowIds.size > 0 ? 'border-t-0' : 'top-16 rounded-t-xl'
         }`}
+        style={selectedRowIds.size > 0 ? { top: 64 + selBarH } : undefined}
       >
         <table className="w-full text-sm text-left" style={{ tableLayout: 'fixed' }}>
           {renderColgroup()}
@@ -1734,7 +1741,7 @@ const BoardTable = forwardRef<
                         title={tt('Bu sütunu gizle (Sütunlar menüsünden yine açabilirsin)')}
                         className="ml-auto h-5 w-5 shrink-0 flex items-center justify-center rounded text-neutral-600 hover:text-neutral-200 hover:bg-neutral-800 normal-case"
                       >
-                        ×
+                        <Icon name="close" className="h-3 w-3" />
                       </button>
                     )}
                   </span>
@@ -1749,7 +1756,7 @@ const BoardTable = forwardRef<
                   aria-expanded={showAddCol}
                   className="h-7 w-7 inline-flex items-center justify-center rounded-md hover:bg-neutral-800 text-neutral-500 hover:text-neutral-50 text-base leading-none transition"
                 >
-                  +
+                  <Icon name="plus" className="h-4 w-4" />
                 </button>
               </th>
             </tr>
@@ -2001,7 +2008,7 @@ const BoardTable = forwardRef<
                         title={tt('Özet satırını gizle (… menüsünden yine açabilirsin)')}
                         className="h-5 w-5 flex items-center justify-center rounded text-neutral-600 hover:text-neutral-200 hover:bg-neutral-800"
                       >
-                        ×
+                        <Icon name="close" className="h-3 w-3" />
                       </button>
                     )}
                     <span className="text-neutral-300 tabular-nums whitespace-nowrap">{tt('{0} kayıt', rows.length)}</span>

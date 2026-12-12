@@ -21,11 +21,14 @@ export const GAMES: { id: string; to: string; title: string; text: string; icon:
     text: tt('Gerçek bir sahne gelir, hangi yapım? Soru sayısını, süreyi, efektleri sen ayarla.'),
     icon: 'clapper', color: '#f43f5e',
     rec: (pid) => {
+      // v1.28: rekor artık oyun deposunda da (telefonla eşitlenir); eski yerel kayıtla büyüğü
+      let local = 0
       try {
-        return Number(localStorage.getItem(`argus_sahne_rekor_${pid}`) ?? 0) || 0
+        local = Number(localStorage.getItem(`argus_sahne_rekor_${pid}`) ?? 0) || 0
       } catch {
-        return 0
+        /* localStorage yok */
       }
+      return Math.max(local, readRecord(pid, 'sahne'))
     },
   },
   { id: 'gunluk', to: '/oyunlar/gunluk', title: tt('Günün yapımı'), text: tt('Her gün gizli bir yapım; 8 tahminde ipuçlarıyla bul.'), icon: 'calendar', color: '#38bdf8', rec: (pid) => readRecord(pid, 'gunluk') },
@@ -93,7 +96,7 @@ export default function OyunSalonu() {
                 </span>
                 {g.id === 'gunluk' && (
                   <span className={`absolute right-4 top-4 rounded-full px-2.5 py-1 text-xs font-bold backdrop-blur ${daily?.won ? 'bg-emerald-500/30 text-emerald-100' : daily?.done ? 'bg-rose-500/30 text-rose-100' : 'bg-amber-500/30 text-amber-100'}`}>
-                    {daily?.won ? tt('Bugün bildin ✓') : daily?.done ? tt('Bugün bitti') : tt('Bugün oynanmadı')}
+                    {daily?.won ? <span className="inline-flex items-center gap-1">{tt('Bugün bildin')}<Icon name="check" className="h-3.5 w-3.5" /></span> : daily?.done ? tt('Bugün bitti') : tt('Bugün oynanmadı')}
                   </span>
                 )}
               </div>

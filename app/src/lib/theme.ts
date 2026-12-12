@@ -36,3 +36,10 @@ export function gradientBorderStyle(fillColor = 'rgba(23,23,23,0.9)'): CSSProper
 export function surfaceHex(theme: 'dark' | 'light'): string {
   return theme === 'light' ? '#f5f5f5' : '#171717'
 }
+
+// v1.28 (H5): seçili / seçili olmayan çip ve süzgeç görünümü — her sayfada farklı renkler (amber, mor, beyaz…)
+// vardı, artık hepsi bu ikisini kullanıyor. Boyut/padding kullanım yerinde.
+export const CHIP_ON = 'border border-[#00c0fa]/70 bg-[#00c0fa]/15 text-[#7fdcff]'
+export const CHIP_OFF = 'border border-neutral-700 bg-neutral-900/60 text-neutral-300 hover:border-neutral-500 hover:text-neutral-50'
+// İkincil (Vazgeç vb.) düğme görünümü — ana düğme PRIMARY_BUTTON + primaryButtonStyle
+export const SECONDARY_BUTTON = 'border border-neutral-700 text-neutral-300 hover:border-neutral-500 hover:text-neutral-50 transition disabled:opacity-50'

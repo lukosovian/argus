@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useHomeSettings } from '../hooks/useHomeSettings'
 import { useProfileStats } from '../lib/profileStats'
 import { monthNames, tt } from '../lib/i18n'
+import { PRIMARY_BUTTON, SECONDARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 
 // Yıllık hedef (v1.23.4; v1.23.5'ten beri ana sayfada değil İstatistikler'de — kullanıcı öyle istedi): dolan halka, hıza göre
 // tahmin, ay ay çubuklar. Hedef burada, kartın içinden konur ve değiştirilir (0 = kapalı).
@@ -35,8 +36,12 @@ export default function GoalRow({ titleClass }: { titleClass?: string }) {
         onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' ? setEdit(false) : undefined)}
         className="w-20 rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-sm text-neutral-100 outline-none focus:border-[#00c0fa]"
       />
-      <button onClick={save} className="rounded-lg bg-[#00c0fa]/15 border border-[#00c0fa]/40 px-2.5 py-1 text-xs font-semibold text-[#7fdcff] hover:bg-[#00c0fa]/25 transition">
+      <button onClick={save} style={primaryButtonStyle} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${PRIMARY_BUTTON}`}>
         {tt('Kaydet')}
+      </button>
+      {/* v1.28 (N6): düzenlemeden çıkmanın görünür yolu yoktu (sadece Esc) */}
+      <button onClick={() => setEdit(false)} className={`rounded-lg px-2.5 py-1 text-xs ${SECONDARY_BUTTON}`}>
+        {tt('Vazgeç')}
       </button>
     </span>
   )
@@ -92,7 +97,8 @@ export default function GoalRow({ titleClass }: { titleClass?: string }) {
             {done >= goal ? tt('Hedefini tamamladın!') : ahead ? tt('Hedefin önündesin') : tt('Biraz gerideysin')}
           </p>
           <p className="text-sm text-neutral-400 mt-1">
-            {tt('Bu hızla yıl sonunda ~{0}.', projected)}
+            {/* v1.28 (N6): "~42" tek başına neyin 42'si olduğu belli değildi */}
+            {tt('Bu hızla yıl sonunda ~{0} yapım.', projected)}
             {need > 0 && ' ' + tt('Kalan {0} için haftada {1} izlemen lazım.', need, (need / weeksLeft).toFixed(1).replace('.', ','))}
           </p>
           <div className="mt-3 flex items-end gap-1 h-12 max-w-md">
@@ -100,6 +106,14 @@ export default function GoalRow({ titleClass }: { titleClass?: string }) {
               <div key={i} className="flex-1 flex flex-col items-center justify-end h-full" title={`${months[i]}: ${v}`}>
                 <div className="w-full rounded-t-[3px]" style={{ height: `${Math.max(v ? 8 : 3, (v / max) * 100)}%`, background: i <= now.getMonth() ? 'linear-gradient(180deg,#00c0fa,#015eea)' : 'var(--color-neutral-800)' }} />
               </div>
+            ))}
+          </div>
+          {/* v1.28 (N6): çubukların hangi aya ait olduğu sadece fareyle anlaşılıyordu — altlarına kısa ay adları */}
+          <div className="mt-1 flex gap-1 max-w-md">
+            {months.map((m, i) => (
+              <span key={i} className={`flex-1 text-center text-[10px] leading-none truncate ${i === now.getMonth() ? 'text-neutral-200 font-semibold' : 'text-neutral-500'}`}>
+                {m}
+              </span>
             ))}
           </div>
         </div>

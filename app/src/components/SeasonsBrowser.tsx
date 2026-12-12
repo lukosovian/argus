@@ -105,12 +105,26 @@ function EpisodeRow({
             e.stopPropagation()
             onSelect?.(e.shiftKey)
           }}
-          style={selected ? { background: BRAND_GRADIENT } : undefined}
-          className={`mt-1.5 h-5 w-5 shrink-0 rounded-md flex items-center justify-center border transition ${
-            selected ? 'border-transparent text-white' : 'border-neutral-600 bg-neutral-800 hover:border-neutral-400'
-          }`}
+          style={selected && !MOBILE ? { background: BRAND_GRADIENT } : undefined}
+          className={
+            MOBILE
+              ? // v1.28 (M4): telefonda 20px kutuya parmakla dokunmak zordu — dokunma alanı 40px, kutu 24px
+                '-ml-1.5 h-10 w-10 shrink-0 flex items-center justify-center'
+              : `mt-1.5 h-5 w-5 shrink-0 rounded-md flex items-center justify-center border transition ${
+                  selected ? 'border-transparent text-white' : 'border-neutral-600 bg-neutral-800 hover:border-neutral-400'
+                }`
+          }
         >
-          {selected && <Icon name="check" className="h-3 w-3" />}
+          {MOBILE ? (
+            <span
+              style={selected ? { background: BRAND_GRADIENT } : undefined}
+              className={`h-6 w-6 rounded-md flex items-center justify-center border ${selected ? 'border-transparent text-white' : 'border-neutral-600 bg-neutral-800'}`}
+            >
+              {selected && <Icon name="check" className="h-3.5 w-3.5" />}
+            </span>
+          ) : (
+            selected && <Icon name="check" className="h-3 w-3" />
+          )}
         </button>
       )}
       <div className={`relative w-28 sm:w-36 aspect-video rounded-md overflow-hidden bg-neutral-800 shrink-0 ${unaired ? 'opacity-60' : ''}`}>
@@ -140,8 +154,9 @@ function EpisodeRow({
         {airDate && <p className="text-[11px] text-neutral-500 mt-0.5">{ttx('Yayın: {0}', formatAirDate(airDate))}</p>}
         {overview && <p className="text-xs text-neutral-400 mt-1 line-clamp-2">{overview}</p>}
         {watched && (
-          <p className="text-[11px] mt-1.5 font-medium" style={{ color: BRAND_TEXT }}>
-            {ttx('✓ İzlendi: {0}{1}', dates.slice().sort().map(formatShort).join(', '), dates.length > 1 ? ` (${dates.length}x)` : '')}
+          <p className="text-[11px] mt-1.5 font-medium flex items-start gap-1" style={{ color: BRAND_TEXT }}>
+            <Icon name="check" className="h-3 w-3 mt-px shrink-0" />
+            <span>{ttx('İzlendi: {0}{1}', dates.slice().sort().map(formatShort).join(', '), dates.length > 1 ? ` (${dates.length}x)` : '')}</span>
           </p>
         )}
         {editable && (
@@ -150,7 +165,7 @@ function EpisodeRow({
             type="button"
             onClick={() => setOpen((v) => !v)}
             title={watched ? tt('Başka bir izleme tarihi ekle') : tt('İzleme tarihi gir (geçmişe dönük olabilir)')}
-            className="mt-1 inline-flex items-center gap-1 text-[11px] text-neutral-500 hover:text-neutral-50 transition"
+            className={`inline-flex items-center gap-1 text-neutral-500 hover:text-neutral-50 transition ${MOBILE ? 'mt-0.5 -ml-1.5 min-h-9 px-1.5 text-xs' : 'mt-1 text-[11px]'}`}
           >
             <Icon name="plus" className="h-3 w-3" />
             {watched ? tt('Tarih ekle') : tt('Tarih gir')}
@@ -162,7 +177,7 @@ function EpisodeRow({
             type="button"
             onClick={(e) => onUpTo(e.currentTarget)}
             title={tt('Sezonun başından bu bölüme kadar izlemediğin {0} bölümü işaretle', upToCount)}
-            className={`mt-1 ml-3 inline-flex items-center gap-1 text-[11px] text-neutral-500 hover:text-neutral-50 transition ${MOBILE ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
+            className={`inline-flex items-center gap-1 text-neutral-500 hover:text-neutral-50 transition ${MOBILE ? 'mt-0.5 ml-1 min-h-9 px-1.5 text-xs' : 'mt-1 ml-3 text-[11px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
           >
             <Icon name="check" className="h-3 w-3" />
             {tt('Buraya kadar izledim')}
@@ -252,7 +267,8 @@ export default function SeasonsBrowser({
   const listRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const box = listRef.current
-    if (!box || !start.episode) return
+    // Telefonda liste ayrı kaymıyor (sayfayla birlikte kayar) — orada kaydırma yok
+    if (!box || !start.episode || MOBILE) return
     const el = box.querySelector<HTMLElement>(`[data-ep="${start.episode}"]`)
     if (el) box.scrollTop = Math.max(0, el.getBoundingClientRect().top - box.getBoundingClientRect().top - 8)
   }, [start.episode])
@@ -387,13 +403,16 @@ export default function SeasonsBrowser({
             type="button"
             onClick={handleToggleSeason}
             title={seasonAllWatched ? tt('Sezonu izlenmedi olarak işaretle') : tt('Sezonu izlendi olarak işaretle')}
-            className={`shrink-0 h-8 w-8 flex items-center justify-center rounded-lg border transition ${
+            aria-label={seasonAllWatched ? tt('Sezonu izlenmedi olarak işaretle') : tt('Sezonu izlendi olarak işaretle')}
+            className={`shrink-0 flex items-center justify-center rounded-lg border transition ${MOBILE ? 'h-9 gap-1.5 px-2.5 text-xs font-medium' : 'h-8 w-8'} ${
               seasonAllWatched
                 ? 'border-rose-500/40 text-rose-400 hover:bg-rose-500/10'
                 : 'border-neutral-700 text-neutral-400 hover:text-neutral-50 hover:border-neutral-500'
             }`}
           >
             {seasonAllWatched ? <ClipboardXIcon /> : <ClipboardCheckIcon />}
+            {/* v1.28 (M4): telefonda simgenin ne yaptığı belli değildi — yanında kısa yazı */}
+            {MOBILE && (seasonAllWatched ? tt('Sezonu geri al') : tt('Sezonu izledim'))}
           </button>
         )}
       </div>
@@ -509,7 +528,8 @@ export default function SeasonsBrowser({
           </button>
         </div>
       )}
-      <div ref={listRef} className="space-y-2 max-h-96 overflow-y-auto pr-1 pl-1.5">
+      {/* v1.28 (M4): telefonda pencerenin içinde ayrıca kayan 384px'lik kutu parmakla zor kullanılıyordu — orada liste sayfayla kayar */}
+      <div ref={listRef} className={MOBILE ? 'space-y-2 pl-1.5' : 'space-y-2 max-h-96 overflow-y-auto pr-1 pl-1.5'}>
         {season?.episodes.map((ep) => {
           const key = episodeKey(season!.seasonNumber, ep.episodeNumber)
           // Bu bölüme kadar (dahil) işaretsiz ve yayınlanmış bölüm sayısı

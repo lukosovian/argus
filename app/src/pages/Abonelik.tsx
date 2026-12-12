@@ -11,6 +11,10 @@ import TmdbPreviewModal from '../components/TmdbPreviewModal'
 import { tt, ttx, getLang, regionName } from '../lib/i18n'
 import { MyPlatformsPicker } from '../components/PickerPool'
 import SubscriptionCost from '../components/home/SubscriptionCost'
+import ScrollRow from '../components/ScrollRow'
+import LoadError from '../components/LoadError'
+import Icon from '../components/Icon'
+import { CHIP_OFF, CHIP_ON } from '../lib/theme'
 
 // Hangi aboneliği almalıyım? — kullanıcı "bu ay hangi platformu alsam" sorusunun cevabını istedi. İzlenecekler
 // listendeki (ya da bir evrende izlemediklerindeki) yapımların hangi abonelik platformunda olduğu toplanır; en çok
@@ -54,6 +58,7 @@ export default function Abonelik() {
   const [universes, setUniverses] = useState<{ list: Evren[]; prefs: Record<string, EvrenPrefs> } | null>(null)
   const [result, setResult] = useState<{ source: string; data: PlatformOzet } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [retry, setRetry] = useState(0) // v1.28: "Tekrar dene" yeniden ister
   // Adresteki evren bulunamadıysa (silinmiş, yanlış bağlantı ya da evrenler alınamadı) izlenecekler listesine dönülür
   const [missingEvren, setMissingEvren] = useState(false)
   // O9: afişe tıklayınca arşivdeyse detayı, değilse TMDB önizlemesi
@@ -119,14 +124,15 @@ export default function Abonelik() {
     return () => {
       alive = false
     }
-  }, [boardId, activeProfileId, source, evrenItems, myPlatforms.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [boardId, activeProfileId, source, evrenItems, myPlatforms.join(','), retry]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const data = result?.source === source ? result.data : null
   // Abone olduğun platformlar işaretliyse öneri, onlarda olmayanlar için en iyi EK platform
   const bestNewP = data?.bestNew ? data.providers.find((p) => p.id === data.bestNew!.id) : undefined
   const best = myPlatforms.length && data?.bestNew ? bestNewP : data?.providers[0]
   const comboNames = data?.combo ? data.combo.ids.map((id) => data.providers.find((p) => p.id === id)?.name).filter(Boolean) : []
-  const chip = (on: boolean) => `text-sm rounded-xl px-3 py-1.5 border transition ${on ? 'border-neutral-400 text-neutral-50 bg-neutral-800' : 'border-neutral-800 text-neutral-400 hover:text-neutral-100'}`
+  // v1.28 (H5): kaynak seçimi uygulamanın ortak çip renklerinde
+  const chip = (on: boolean) => `text-sm rounded-full px-3 py-1.5 transition ${on ? CHIP_ON : CHIP_OFF}`
 
   if (!boardId) return <p className="text-center text-neutral-500 py-20">{tt('Önce bir arşiv seç (Ayarlar → Ana Sayfa).')}</p>
 
@@ -204,11 +210,21 @@ export default function Abonelik() {
         )}
       </section>
 
-      {myPlatforms.length > 0 && activeProfileId && <SubscriptionCost boardId={boardId} profileId={activeProfileId} myPlatforms={myPlatforms} />}
+      {activeProfileId && <SubscriptionCost boardId={boardId} profileId={activeProfileId} myPlatforms={myPlatforms} onPickPlatforms={() => setEditMine(true)} />}
 
       {missingEvren && <p className="text-amber-400 text-sm">{tt('İstenen evren bulunamadı (silinmiş olabilir), izlenecekler listen gösteriliyor.')}</p>}
-      {error && <p className="text-rose-400 text-sm">{error}</p>}
-      {!data && !error && <p className="text-neutral-500 text-sm">{tt('Platformlar toplanıyor... (ilk seferde biraz sürebilir)')}</p>}
+      {/* v1.28 (H7): hata olunca düz kırmızı yazı yerine "Tekrar dene"; yüklenirken düz yazı yerine sayfanın silik taslağı */}
+      {error && !data && (
+        <LoadError
+          message={error}
+          onRetry={() => {
+            setError(null)
+            setRetry((n) => n + 1)
+          }}
+        />
+      )}
+      {error && data && <p className="text-rose-400 text-sm">{error}</p>}
+      {!data && !error && <AbonelikSkeleton />}
       {data?.needsApiKey && <p className="text-amber-400 text-sm">{tt('Bunun için Ayarlar → Veritabanı → API sekmesinden bir TMDB anahtarı girmelisin.')}</p>}
 
       {data && !data.needsApiKey && (
@@ -327,14 +343,15 @@ export default function Abonelik() {
                   <div className="mt-2 h-1.5 rounded-full bg-neutral-800 overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${share}%`, background: brandColor(p.name) }} />
                   </div>
-                  <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                  {/* v1.28 (H1): afiş satırı ortak kaydırmalı şerit (bilgisayarda iki yanda ok) */}
+                  <ScrollRow className="mt-3 gap-2" arrowTop="45%">
                     {p.items.map((it) => (
                       <button key={it.key} onClick={() => openItem(it)} className="w-14 shrink-0 transition hover:-translate-y-0.5" title={it.title} aria-label={it.title}>
                         <div className="aspect-[2/3] rounded-md overflow-hidden bg-neutral-800">{it.poster && <img src={it.poster} alt="" loading="lazy" className="h-full w-full object-cover" />}</div>
                       </button>
                     ))}
                     {p.count > p.items.length && <span className="self-center text-xs text-neutral-500 shrink-0 px-2">{tt('+{0} daha', p.count - p.items.length)}</span>}
-                  </div>
+                  </ScrollRow>
                 </section>
               )
             })}
@@ -347,14 +364,48 @@ export default function Abonelik() {
             </section>
           )}
           {source !== 'izlenecek' && (
-            <Link to={`/evrenler/${source}`} className="inline-block text-sm text-neutral-400 hover:text-neutral-100">
-              {tt('← Evrene dön')}
+            <Link to={`/evrenler/${source}`} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-100">
+              <Icon name="chevronLeft" className="h-4 w-4" />
+              {tt('Evrene dön')}
             </Link>
           )}
         </>
       )}
       {detail && board && <RowDetailModal board={board} row={detail} onClose={() => setDetail(null)} />}
       {preview && <TmdbPreviewModal boardId={boardId} card={preview} onClose={() => setPreview(null)} />}
+    </div>
+  )
+}
+
+// Yüklenirken (v1.28, H7): öneri kartı + platform satırlarının silik taslağı; ilk seferde uzun sürebildiği için altta kısa not
+function AbonelikSkeleton() {
+  return (
+    <div role="status" aria-label={tt('Yükleniyor...')} className="space-y-3">
+      <div className="rounded-3xl border border-neutral-800 bg-neutral-900/60 p-5 sm:p-6 flex gap-5 items-start">
+        <div className="argus-parilti h-20 w-20 rounded-2xl shrink-0" />
+        <div className="flex-1 space-y-2.5 pt-1">
+          <div className="argus-parilti h-3 w-24 rounded" />
+          <div className="argus-parilti h-6 w-56 max-w-full rounded-lg" />
+          <div className="argus-parilti h-3.5 w-80 max-w-full rounded" />
+        </div>
+      </div>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="rounded-2xl border border-neutral-800 bg-neutral-900/40 p-4">
+          <div className="flex items-center gap-3">
+            <div className="argus-parilti h-10 w-10 rounded-xl shrink-0" />
+            <div className="flex-1 space-y-2">
+              <div className="argus-parilti h-3.5 w-36 rounded" />
+              <div className="argus-parilti h-3 w-52 max-w-full rounded" />
+            </div>
+          </div>
+          <div className="mt-3 flex gap-2 overflow-hidden">
+            {Array.from({ length: 8 }).map((_, k) => (
+              <div key={k} className="argus-parilti w-14 aspect-[2/3] rounded-md shrink-0" />
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-neutral-500">{tt('Platformlar toplanıyor... (ilk seferde biraz sürebilir)')}</p>
     </div>
   )
 }

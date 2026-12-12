@@ -3,6 +3,8 @@ import { searchFold } from '../lib/search'
 import { createPortal } from 'react-dom'
 import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
 import { useEscape } from '../hooks/useEscape'
+import ModalClose from './ModalClose'
+import Icon from './Icon'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { tt, ttx } from '../lib/i18n'
 
@@ -56,9 +58,7 @@ export default function ShelfPicker({
   return createPortal(
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={tt('{0} rafı', shelfName)} className="fixed inset-0 z-[70] bg-black/80 overflow-y-auto py-8 px-4" onClick={onClose}>
       <div className="relative w-full max-w-xl mx-auto bg-neutral-900 rounded-2xl border border-neutral-800 p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onClose} aria-label={tt('Kapat')} className="absolute top-4 right-4 h-9 w-9 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-lg">
-          ×
-        </button>
+        <ModalClose onClick={onClose} className="absolute top-4 right-4" />
         <h2 className="text-xl font-bold text-neutral-50 pr-10">{ttx('{0} rafı', shelfName)}</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
           {additive
@@ -88,7 +88,7 @@ export default function ShelfPicker({
                   }
                   className={`w-full flex items-center gap-3 rounded-lg border px-2.5 py-2 text-left transition ${on ? 'border-[#00c0fa]/60 bg-[#00c0fa]/10' : 'border-neutral-800 hover:border-neutral-600'}`}
                 >
-                  <span className={`h-5 w-5 shrink-0 rounded-md border flex items-center justify-center text-xs ${on ? 'bg-[#00c0fa] border-[#00c0fa] text-white' : 'border-neutral-600'}`}>{on ? '✓' : ''}</span>
+                  <span className={`h-5 w-5 shrink-0 rounded-md border flex items-center justify-center text-xs ${on ? 'bg-[#00c0fa] border-[#00c0fa] text-white' : 'border-neutral-600'}`}>{on && <Icon name="check" className="h-3.5 w-3.5" />}</span>
                   <span className="h-10 w-10 shrink-0 rounded-lg bg-neutral-950 border border-neutral-800 flex items-center justify-center p-1 overflow-hidden">
                     {i.thumb ? <img src={i.thumb} alt="" loading="lazy" className="max-h-full max-w-full object-contain" /> : null}
                   </span>

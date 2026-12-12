@@ -55,7 +55,7 @@ import { isModalOpen, isPopoverOpen, isTypingTarget } from '../components/table/
 import ToggleSwitch from '../components/ToggleSwitch'
 import Select from '../components/Select'
 import { useToast } from '../hooks/useToast'
-import { PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
+import { CHIP_OFF, CHIP_ON, PRIMARY_BUTTON, primaryButtonStyle, SECONDARY_BUTTON } from '../lib/theme'
 import { OPTION_COLORS, PROPERTY_TYPE_LABELS, rowOrder } from '../types'
 import { parseDateEntries, parseDateLoose } from '../lib/csvImport'
 import { entryEnd } from '../lib/dateRange'
@@ -80,20 +80,13 @@ import { COLUMN_NAMES, nameOf } from '../lib/names'
 import EmptyState from '../components/EmptyState'
 import PageSkeleton from '../components/Skeleton'
 
+// v1.28: çizgi ikonlar ortak dolgulu ikonlara geçti
 function CloseIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-3.5 w-3.5">
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  )
+  return <Icon name="close" className="h-3.5 w-3.5" />
 }
 
 function ArrowLeftIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
-      <path d="M19 12H5M11 18l-6-6 6-6" />
-    </svg>
-  )
+  return <Icon name="chevronLeft" className="h-4 w-4" />
 }
 
 // Doldurulan alan → o alanın sütun görevi (Genel Güncelleme öncesi "tablonda bu sütun yok" listesi için).
@@ -424,25 +417,36 @@ function BulkUpdatePopover({
 function ScrollEndsButtons({ onRefresh }: { onRefresh: () => Promise<void> }) {
   const [refreshing, setRefreshing] = useState(false)
   const [scrollable, setScrollable] = useState(false)
+  // v1.28: eskiden sayfa uzunluğu her saniye ölçülüyordu; artık sadece sayfa boyu ya da pencere değişince
   useEffect(() => {
     const check = () => setScrollable(document.documentElement.scrollHeight > window.innerHeight + 200)
     check()
-    const id = setInterval(check, 1000)
+    // html/body/#root %100 boyda — içerik uzayınca boyu değişen #root'un ilk çocuğu gözleniyor
+    const ro = new ResizeObserver(check)
+    const root = document.getElementById('root')
+    ro.observe(root?.firstElementChild ?? document.body)
+    // satır eklenince/süzülünce de (ResizeObserver kaçırırsa) yeniden ölç
+    let raf = 0
+    const mo = new MutationObserver(() => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(check)
+    })
+    if (root) mo.observe(root, { childList: true, subtree: true })
     window.addEventListener('resize', check)
     return () => {
-      clearInterval(id)
+      mo.disconnect()
+      cancelAnimationFrame(raf)
+      ro.disconnect()
       window.removeEventListener('resize', check)
     }
   }, [])
   const btn =
     'h-9 w-9 flex items-center justify-center rounded-full bg-neutral-900/90 border border-neutral-700 text-neutral-300 hover:text-[#00c0fa] hover:border-[#00c0fa]/60 shadow-lg shadow-black/40 backdrop-blur-sm transition'
-  const arrow = (up: boolean) => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-      {up ? <path d="M6 11l6-6 6 6M6 19l6-6 6 6" /> : <path d="M6 5l6 6 6-6M6 13l6 6 6-6" />}
-    </svg>
-  )
+  const arrow = (up: boolean) => <Icon name={up ? 'arrowUp' : 'arrowDown'} className="h-4 w-4" />
+  // v1.28: en alttaki satırların seçim kutularının üstüne biniyordu — düğmeler biraz daha kenara alındı ve
+  // tablonun altına boşluk bırakıldı (BoardTable'ın altındaki h-36), en alta inince son satırlar düğmelerin üstünde kalıyor.
   return (
-    <div className="fixed left-5 bottom-6 z-40 flex flex-col gap-2">
+    <div className="fixed left-2 bottom-6 z-40 flex flex-col gap-2">
       <button
         onClick={async () => {
           if (refreshing) return
@@ -457,10 +461,7 @@ function ScrollEndsButtons({ onRefresh }: { onRefresh: () => Promise<void> }) {
         aria-label={tt('Sayfayı yenile')}
         className={btn}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}>
-          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-          <path d="M21 3v6h-6" />
-        </svg>
+        <Icon name="refresh" className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
       </button>
       {scrollable && (
         <>
@@ -485,11 +486,14 @@ function ToolbarIconButton({
   onClick,
   title,
   active,
+  badge,
   children,
 }: {
   onClick: () => void
   title: string
   active?: boolean
+  // v1.28: köşede küçük sayı rozeti (ör. Sağlık Kontrolü'ndeki sorun sayısı); 0 ya da boşsa görünmez
+  badge?: number
   children: React.ReactNode
 }) {
   const short = title.split(' — ')[0]
@@ -504,7 +508,13 @@ function ToolbarIconButton({
       >
         {children}
       </button>
-      <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 z-40 whitespace-nowrap rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-200 shadow-lg opacity-0 group-hover/tip:opacity-100 transition-opacity delay-150">
+      {badge ? (
+        <span aria-hidden className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-4 h-4 rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-4 text-center tabular-nums text-white">
+          {badge > 99 ? '99+' : badge}
+        </span>
+      ) : null}
+      {/* v1.28: ipucu klavyeyle odaklanınca da görünür (eskiden sadece fareyle) */}
+      <span className="pointer-events-none absolute left-1/2 top-full mt-1.5 -translate-x-1/2 z-40 whitespace-nowrap rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-200 shadow-lg opacity-0 group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:opacity-100 transition-opacity delay-150">
         {short}
       </span>
     </span>
@@ -515,24 +525,36 @@ function ToolbarDivider() {
   return <span aria-hidden className="mx-1 h-6 w-px bg-neutral-800" />
 }
 
+// v1.28: dolgulu çubuklar (çizgi ikon yerine)
 function DensityIcon({ roomy }: { roomy: boolean }) {
+  const ys = roomy ? [4, 10.5, 17] : [3.5, 8.25, 13, 17.75]
+  const h = roomy ? 3 : 2.5
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-4 w-4">
-      {roomy ? (
-        <path d="M4 6h16M4 12h16M4 18h16" />
-      ) : (
-        <path d="M4 5h16M4 9.5h16M4 14h16M4 18.5h16" />
-      )}
+    <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden>
+      {ys.map((y) => (
+        <rect key={y} x="3.5" y={y} width="17" height={h} rx="1.2" />
+      ))}
     </svg>
   )
 }
 
 // Tablo / Galeri / Pano seçimi (v1.26, A9/A10)
 function LayoutSwitch({ value, onChange }: { value: TableLayout; onChange: (v: TableLayout) => void }) {
+  // v1.28: dolgulu ikonlar (pano: üç farklı boyda dolgulu sütun)
   const items: { key: TableLayout; label: string; icon: React.ReactNode }[] = [
-    { key: 'tablo', label: tt('Tablo'), icon: <path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" /> },
-    { key: 'galeri', label: tt('Galeri — afiş duvarı'), icon: <path d="M4 4h6v8H4zM14 4h6v8h-6zM4 15h6v5H4zM14 15h6v5h-6z" /> },
-    { key: 'pano', label: tt('Pano — kartları sürükleyerek durum değiştir'), icon: <path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z" /> },
+    { key: 'tablo', label: tt('Tablo'), icon: <Icon name="table" className="h-4 w-4" /> },
+    { key: 'galeri', label: tt('Galeri — afiş duvarı'), icon: <Icon name="grid" className="h-4 w-4" /> },
+    {
+      key: 'pano',
+      label: tt('Pano — kartları sürükleyerek durum değiştir'),
+      icon: (
+        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden>
+          <rect x="3.5" y="4" width="4.5" height="16" rx="1.2" />
+          <rect x="9.75" y="4" width="4.5" height="10" rx="1.2" />
+          <rect x="16" y="4" width="4.5" height="13" rx="1.2" />
+        </svg>
+      ),
+    },
   ]
   return (
     <div className="flex items-center rounded-lg border border-neutral-800 bg-neutral-900 p-0.5" role="radiogroup" aria-label={tt('Görünüm')}>
@@ -545,9 +567,7 @@ function LayoutSwitch({ value, onChange }: { value: TableLayout; onChange: (v: T
           title={it.label}
           className={`h-8 w-8 flex items-center justify-center rounded-md transition ${value === it.key ? 'bg-neutral-700 text-[#7fdcff]' : 'text-neutral-500 hover:text-neutral-100'}`}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" className="h-4 w-4">
-            {it.icon}
-          </svg>
+          {it.icon}
         </button>
       ))}
     </div>
@@ -842,11 +862,7 @@ function TableMorePopover({
   return (
     <div className="relative">
       <ToolbarIconButton onClick={() => setOpen((v) => !v)} title={tt('Diğer — CSV olarak indir, grupla, özet satırı')} active={Boolean(groupById)}>
-        <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-          <circle cx="5" cy="12" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="19" cy="12" r="1.8" />
-        </svg>
+        <Icon name="more" className="h-4 w-4" />
       </ToolbarIconButton>
       {open && (
         <>
@@ -1038,6 +1054,8 @@ export default function BoardView() {
   // TableSearchInput kendi anlık yazdığını kendi içinde tutuyor, buraya sadece 200ms'lik
   // yazma duraklamasından sonra bildiriyor (bkz. TableSearchInput'un başındaki not).
   const [search, setSearch] = useState('')
+  // Dışarıdan arama temizlenince (boş sonuçtaki düğme) arama kutusu kendi taslağını da sıfırlasın diye yeniden kurulur
+  const [searchResetKey, setSearchResetKey] = useState(0)
   const savedSort = (() => {
     try {
       const raw = id ? localStorage.getItem(`argus_table_sort_${id}`) : null
@@ -1732,6 +1750,8 @@ export default function BoardView() {
     [board, rows, hasTitleFilled],
   )
   const incompleteRowsForHealth = useMemo(() => rows.filter(isIncomplete), [rows, isIncomplete])
+  // v1.28: Sağlık Kontrolü ikonunun köşesindeki sorun sayısı — zaten hesaplanan görseli eksik + mükerrer kayıtlar
+  const healthBadge = missingImageRows.length + duplicateRowIds.size
 
   // (v1.23.8) bu hook'lar erken return'ün üstünde olmalı, yoksa tablo açılırken React çöküyordu
   // ?yeni=1 (arama komutu / profil menüsündeki "Yeni ekle", v1.23.4): tablo yüklenince bir kez yeni satır açılır
@@ -2753,11 +2773,29 @@ export default function BoardView() {
   const kanbanProp =
     board.properties.find((p) => p.id === groupById && p.type === 'select') ?? (statusProp && statusProp.type === 'select' ? statusProp : undefined) ?? board.properties.find((p) => p.type === 'select')
 
+  // v1.28: filtreyi VE aramayı tek seferde temizler (boş sonuçtaki düğme ve "Filtreyi temizle")
+  function clearFiltersAndSearch() {
+    setTableConditions([])
+    setSearch('')
+    setSearchResetKey((k) => k + 1)
+  }
+  // Filtre/arama hiçbir kayıt bırakmadıysa (arşiv boş değilken) — tablo ve panoda "Eşleşen kayıt yok" kutusu
+  const noMatches = !rowsLoading && rows.length > 0 && filteredRows.length === 0 && (tableConditions.length > 0 || Boolean(search.trim()))
+  const noMatchBox = (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-neutral-800 bg-neutral-900/40 py-12 text-center">
+      <Icon name="search" className="h-8 w-8 text-neutral-600" />
+      <p className="text-sm text-neutral-400">{tt('Eşleşen kayıt yok')}</p>
+      <button onClick={clearFiltersAndSearch} className={`rounded-lg px-3 py-1.5 text-sm ${SECONDARY_BUTTON}`}>
+        {tt('Filtreyi ve aramayı temizle')}
+      </button>
+    </div>
+  )
+
   const toolbarItems = (
     <>
       <LayoutSwitch value={layout} onChange={changeLayout} />
       <ToolbarDivider />
-      <TableSearchInput onSearch={setSearch} initial={search} focusSignal={searchFocus} />
+      <TableSearchInput key={searchResetKey} onSearch={setSearch} initial={search} focusSignal={searchFocus} />
       <FilterPopover board={board} conditions={tableConditions} onChange={setTableConditions} />
       <SortPopover
         sortableProps={sortableProps}
@@ -2831,7 +2869,7 @@ export default function BoardView() {
       <ToolbarIconButton onClick={() => setHistoryFor({ row: null })} title={tt('Geçmiş — arşivdeki bütün değişiklikler, geri alma')}>
         <HistoryIcon />
       </ToolbarIconButton>
-      <ToolbarIconButton onClick={() => setHealthOpen(true)} title={tt('Sağlık Kontrolü — sorunlu kayıtları listele')}>
+      <ToolbarIconButton onClick={() => setHealthOpen(true)} title={tt('Sağlık Kontrolü — sorunlu kayıtları listele')} badge={healthBadge}>
         <HealthIcon />
       </ToolbarIconButton>
       <ToolbarIconButton onClick={() => setDiscoverOpen(true)} title={tt('Keşfet — arşivinde olmayan içerikleri bul')}>
@@ -2845,9 +2883,10 @@ export default function BoardView() {
       <button
         onClick={createRow}
         style={primaryButtonStyle}
-        className={`ml-1 text-sm px-3 py-1.5 rounded-lg whitespace-nowrap ${PRIMARY_BUTTON}`}
+        className={`ml-1 inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg whitespace-nowrap ${PRIMARY_BUTTON}`}
       >
-        {tt('+ Yeni Ekle')}
+        <Icon name="plus" className="h-4 w-4" />
+        {tt('Yeni Ekle')}
       </button>
     </>
   )
@@ -2866,8 +2905,8 @@ export default function BoardView() {
               className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-neutral-100 placeholder:text-neutral-500"
             />
             {search && (
-              <button onClick={() => setSearch('')} className="text-neutral-500 text-lg leading-none px-1">
-                ×
+              <button onClick={() => setSearch('')} aria-label={tt('Aramayı temizle')} className="text-neutral-500 px-1">
+                <Icon name="close" className="h-4 w-4" />
               </button>
             )}
           </label>
@@ -2878,8 +2917,8 @@ export default function BoardView() {
             sortDirection={sortDirection}
             onChange={changeSort}
           />
-          <button onClick={() => setEditRow('new')} title={tt('Yeni Kayıt')} className="h-11 w-11 shrink-0 flex items-center justify-center rounded-full bg-neutral-50 text-neutral-950 text-2xl leading-none">
-            +
+          <button onClick={() => setEditRow('new')} title={tt('Yeni Kayıt')} className="h-11 w-11 shrink-0 flex items-center justify-center rounded-full bg-neutral-50 text-neutral-950">
+            <Icon name="plus" className="h-5 w-5" />
           </button>
         </div>
       ) : (
@@ -2960,9 +2999,7 @@ export default function BoardView() {
               <button
                 key={s.id ?? 'hepsi'}
                 onClick={() => (s.id === null ? setFilter(null, null) : setFilter(statusProp.id, s.id))}
-                className={`shrink-0 inline-flex items-center gap-2 text-sm rounded-full border px-3.5 py-1.5 transition ${
-                  active ? 'border-[#00c0fa]/50 bg-[#00c0fa]/10 text-neutral-50' : 'border-neutral-800 text-neutral-400 hover:text-neutral-100 hover:border-neutral-600'
-                }`}
+                className={`shrink-0 inline-flex items-center gap-2 text-sm rounded-full px-3.5 py-1.5 transition ${active ? CHIP_ON : CHIP_OFF}`}
               >
                 {c && <span className={`h-2 w-2 rounded-full border ${c.bg} ${c.border}`} />}
                 {s.label}
@@ -3024,12 +3061,12 @@ export default function BoardView() {
               <span>
                 {ttx('{0} kayıttan {1} tanesi gösteriliyor', rows.length, <span className="text-neutral-200 font-medium">{filteredRows.length}</span>)}
               </span>
-              {tableConditions.length > 0 && (
-                <button onClick={() => setTableConditions([])} className="text-[#00c0fa] hover:underline">
-                  {tt('Filtreyi temizle')}
+              {/* v1.28: "Filtreyi temizle" aramayı da temizliyor (eskiden arama açık kalıyordu) */}
+              {(tableConditions.length > 0 || search) && (
+                <button onClick={clearFiltersAndSearch} className="text-[#00c0fa] hover:underline">
+                  {search && tableConditions.length > 0 ? tt('Filtreyi ve aramayı temizle') : search ? tt('Aramayı temizle') : tt('Filtreyi temizle')}
                 </button>
               )}
-              {search && <span className="text-neutral-600">{tt('(arama açık)')}</span>}
             </div>
           )}
         </div>
@@ -3038,7 +3075,7 @@ export default function BoardView() {
       {rowsLoading ? (
         <PageSkeleton kind="rows" />
       ) : MOBILE ? (
-        <MobileBoardList board={board} rows={filteredRows} onOpen={setDetailRow} />
+        noMatches ? noMatchBox : <MobileBoardList board={board} rows={filteredRows} onOpen={setDetailRow} />
       ) : layout === 'galeri' ? (
         <BoardGallery
           board={board}
@@ -3057,6 +3094,7 @@ export default function BoardView() {
           }}
           addOpen={galleryAdd}
           onAddOpenChange={setGalleryAdd}
+          onClearFilters={noMatches ? clearFiltersAndSearch : undefined}
         />
       ) : layout === 'pano' ? (
         kanbanProp ? (
@@ -3077,7 +3115,11 @@ export default function BoardView() {
                 }}
               />
             )}
-            <BoardKanban board={board} rows={filteredRows} groupProp={kanbanProp} onOpen={setDetailRow} onMove={(rowId, optionId) => void moveOnBoard(kanbanProp, rowId, optionId)} />
+            {noMatches ? (
+              noMatchBox
+            ) : (
+              <BoardKanban board={board} rows={filteredRows} groupProp={kanbanProp} onOpen={setDetailRow} onMove={(rowId, optionId) => void moveOnBoard(kanbanProp, rowId, optionId)} />
+            )}
           </>
         ) : (
           <p className="py-16 text-center text-sm text-neutral-500">{tt('Pano için bir Seçim sütunu gerekiyor (ör. Durum).')}</p>
@@ -3140,6 +3182,9 @@ export default function BoardView() {
           onPeekRow={onPeekRow}
           peekRowId={peekOpen ? peekRowId : null}
         />
+        {noMatches && <div className="mt-3">{noMatchBox}</div>}
+        {/* v1.28: sol alttaki yenile / en üste / en alta düğmeleri en alttaki satırların üstüne binmesin diye boşluk */}
+        <div aria-hidden className="h-36" />
         </div>
         {peekOpen && (
           <RowPeek
@@ -3370,10 +3415,10 @@ function PanoNewName({ onCreate, onCancel }: { onCreate: (name: string) => void;
         placeholder={tt('ör. Inception')}
         className="min-w-0 flex-1 rounded-md border border-neutral-700 bg-neutral-950 px-2 py-1 text-sm text-neutral-100 outline-none focus:border-[#00c0fa]"
       />
-      <button type="button" disabled={!ok} onClick={() => onCreate(name.trim())} className="text-xs rounded-lg bg-[#00c0fa] px-3 py-1.5 font-medium text-neutral-950 disabled:opacity-40">
+      <button type="button" disabled={!ok} onClick={() => onCreate(name.trim())} style={primaryButtonStyle} className={`text-xs rounded-lg px-3 py-1.5 ${PRIMARY_BUTTON}`}>
         {tt('Oluştur')}
       </button>
-      <button type="button" onClick={onCancel} className="text-xs text-neutral-400 hover:text-neutral-100">
+      <button type="button" onClick={onCancel} className={`text-xs rounded-lg px-3 py-1.5 ${SECONDARY_BUTTON}`}>
         {tt('Vazgeç')}
       </button>
     </div>

@@ -6,6 +6,8 @@ import { useAklimda } from '../hooks/useAklimda'
 import { aklimdaEntries, STATUS_TONE, type AklimdaEntry } from '../lib/aklimda'
 import { tt } from '../lib/i18n'
 import TmdbPreviewModal from './TmdbPreviewModal'
+import ScrollRow from './ScrollRow'
+import Icon from './Icon'
 
 // Ana sayfada "Aklında kalanlar" satırı — Aklımda'ya eklediğin en son 20 yapım. Boşsa görünmez.
 export function aklimdaCard(e: AklimdaEntry): TmdbCard | null {
@@ -24,11 +26,11 @@ export default function AklimdaRow({ board, rows, onOpenDetail, titleClass }: { 
       <div className="flex items-baseline gap-3 mb-2">
         <h2 className={titleClass}>{tt('Aklında kalanlar')}</h2>
         <span className="text-xs text-neutral-500">{tt('bir ara bakarım dediklerin')}</span>
-        <Link to="/aklimda" className="ml-auto text-xs text-neutral-400 hover:text-[#00c0fa] transition">
-          {tt('Tümü')} →
+        <Link to="/aklimda" className="ml-auto inline-flex items-center gap-0.5 text-xs text-neutral-400 hover:text-[#00c0fa] transition">
+          {tt('Tümü')} <Icon name="chevronRight" className="h-3.5 w-3.5" />
         </Link>
       </div>
-      <div className="no-scrollbar flex items-start gap-3 overflow-x-auto -mx-4 px-4 pt-1 pb-3">
+      <ScrollRow className="items-start gap-3 -mx-4! px-4! pt-1 pb-3!" arrowTop="40%">
         {list.map((e) => (
           <button
             key={e.key}
@@ -51,7 +53,7 @@ export default function AklimdaRow({ board, rows, onOpenDetail, titleClass }: { 
             <span className="block text-xs text-neutral-200 mt-1.5 truncate">{e.title}</span>
           </button>
         ))}
-      </div>
+      </ScrollRow>
       {preview && <TmdbPreviewModal boardId={board.id} card={preview} onClose={() => setPreview(null)} />}
     </div>
   )

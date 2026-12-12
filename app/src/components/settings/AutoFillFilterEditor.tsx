@@ -70,7 +70,8 @@ export default function AutoFillFilterEditor({
         <div className="space-y-2">
           {includedOpts.length > 0 && (
             <SummaryRow
-              title={tt('✓ Sadece bunlar gelsin')}
+              title={tt('Sadece bunlar gelsin')}
+              icon="check"
               tone="text-emerald-400"
               items={includedOpts}
               onRemove={(id) => onChange({ ...value, include: include.filter((x) => x !== id) })}
@@ -78,7 +79,8 @@ export default function AutoFillFilterEditor({
           )}
           {excludedOpts.length > 0 && (
             <SummaryRow
-              title={tt('✕ Bunlar gelmesin')}
+              title={tt('Bunlar gelmesin')}
+              icon="close"
               tone="text-red-400"
               items={excludedOpts}
               onRemove={(id) => onChange({ ...value, exclude: exclude.filter((x) => x !== id) })}
@@ -141,7 +143,7 @@ export default function AutoFillFilterEditor({
                                 state === 'in' ? 'bg-emerald-500' : 'bg-red-500'
                               }`}
                             >
-                              {state === 'in' ? '✓' : '✕'}
+                              <Icon name={state === 'in' ? 'check' : 'close'} className="h-2.5 w-2.5" />
                             </span>
                           )}
                         </button>
@@ -163,23 +165,25 @@ export default function AutoFillFilterEditor({
 
 function SummaryRow({
   title,
+  icon,
   tone,
   items,
   onRemove,
 }: {
   title: string
+  icon: 'check' | 'close'
   tone: string
   items: { id: string; label: string; colorIndex: number; image?: string; propName: string }[]
   onRemove: (id: string) => void
 }) {
   return (
     <div>
-      <p className={`text-[11px] font-medium mb-1 ${tone}`}>{title}</p>
+      <p className={`inline-flex items-center gap-1 text-[11px] font-medium mb-1 ${tone}`}><Icon name={icon} className="h-3 w-3" />{title}</p>
       <div className="flex flex-wrap gap-1.5">
         {items.map((o) => (
           <button key={o.id} onClick={() => onRemove(o.id)} title={tt('{0} · kaldırmak için tıkla', o.propName)} className="group inline-flex items-center gap-0.5">
             <OptionBadge label={o.label} colorIndex={o.colorIndex} image={o.image} dim={false} />
-            <span className="text-neutral-600 group-hover:text-neutral-200 text-xs transition">×</span>
+            <Icon name="close" className="h-3 w-3 text-neutral-600 group-hover:text-neutral-200 transition" />
           </button>
         ))}
       </div>

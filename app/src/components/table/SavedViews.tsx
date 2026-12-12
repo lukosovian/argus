@@ -4,6 +4,8 @@ import { useToast } from '../../hooks/useToast'
 import { useEscape } from '../../hooks/useEscape'
 import AnchoredMenu from '../AnchoredMenu'
 import { tt } from '../../lib/i18n'
+import Icon from '../Icon'
+import { CHIP_OFF, CHIP_ON } from '../../lib/theme'
 
 // Kayıtlı tablo görünümleri (v1.25): filtre + sıralama + gizli sütunlar + gruplama bir adla saklanır, tablonun
 // üstünde sekme gibi durur; tıklayınca o görünüm uygulanır. Arşivin kendisinde (board.views) saklandığı için
@@ -57,8 +59,8 @@ export default function SavedViews({
   )
 
   const pill = (active: boolean) =>
-    `shrink-0 inline-flex items-center gap-1 text-sm rounded-full border pl-3 pr-1.5 py-1 transition ${
-      active ? 'border-[#00c0fa]/50 bg-[#00c0fa]/10 text-neutral-50' : 'border-neutral-800 text-neutral-400 hover:text-neutral-100 hover:border-neutral-600'
+    `shrink-0 inline-flex items-center gap-1 text-sm rounded-full pl-3 pr-1.5 py-1 transition ${
+      active ? CHIP_ON : CHIP_OFF
     }`
 
   const menuView = views.find((v) => v.id === menuFor)
@@ -83,7 +85,7 @@ export default function SavedViews({
               aria-label={tt('Görünüm seçenekleri')}
               className="h-5 w-5 flex items-center justify-center rounded-full text-neutral-500 hover:text-neutral-100 hover:bg-neutral-800"
             >
-              ⋯
+              <Icon name="more" className="h-3.5 w-3.5" />
             </button>
           </span>
         ),
@@ -94,9 +96,10 @@ export default function SavedViews({
         <button
           onClick={() => setNaming({ id: null, draft: '' })}
           title={tt('Şu anki filtre, sıralama, gizli sütunlar ve gruplamayı bir adla kaydet')}
-          className="shrink-0 text-sm rounded-full border border-dashed border-neutral-700 px-3 py-1 text-neutral-400 hover:text-[#00c0fa] hover:border-[#00c0fa]/60 transition"
+          className="shrink-0 inline-flex items-center gap-1 text-sm rounded-full border border-dashed border-neutral-700 px-3 py-1 text-neutral-400 hover:text-[#00c0fa] hover:border-[#00c0fa]/60 transition"
         >
-          {tt('+ Görünüm kaydet')}
+          <Icon name="plus" className="h-3.5 w-3.5" />
+          {tt('Görünüm kaydet')}
         </button>
       )}
       {menuView && (

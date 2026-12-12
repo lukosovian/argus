@@ -18,6 +18,7 @@ import BackgroundProgress from '../components/BackgroundProgress'
 import { tt, ttx, fmtDate, ttc, monthNames } from '../lib/i18n'
 import PageSkeleton from '../components/Skeleton'
 import Icon from '../components/Icon'
+import { MOBILE } from '../lib/mobile/ui'
 import { FbMark } from '../components/flashback/FbLogo'
 import FbIntro from '../components/flashback/FbIntro'
 import {
@@ -219,6 +220,8 @@ export default function Flashback() {
   const colors = useYearColors(stats?.order ?? NO_TITLES)
   const songs = useYearSongs(year)
   const tickets = useYearTickets(year)
+  // v1.28 (M7): "Yılın renkleri" afişleri sadece fareyle açılıyordu — dokununca da açılsın
+  const [swatchOn, setSwatchOn] = useState<string | null>(null)
   const dropped = board && stats ? droppedTitles(board, stats.order) : NO_TITLES
 
   // F1: her yılın Flashback'i ilk açılışta bir kez geri sarılır
@@ -268,6 +271,9 @@ export default function Flashback() {
   if (!board || loading || !stats || !watchedReady) return <PageSkeleton />
 
   const total = stats.filmMinutes + stats.seriesMinutes
+  // v1.28 (S9): seçilen yılda yeterli izleme yoksa (yıl listesindeki kuralla aynı: en az 3 izleme) "0 farklı yapım" ve
+  // boş "—" kartları yerine tek bir boş durum gösterilir
+  const thin = !years.includes(year)
   const busiestMonth = stats.months.indexOf(Math.max(...stats.months))
   const busiestDay = stats.weekdays.indexOf(Math.max(...stats.weekdays))
   const collage = stats.order.filter((t) => t.poster).slice(0, 18)
@@ -399,6 +405,9 @@ export default function Flashback() {
                 </span>
               </h1>
             </div>
+            {thin ? (
+              <p className="text-lg text-neutral-200 mt-6 max-w-xl">{tt('Bu yıl için henüz yeterli izleme yok.')}</p>
+            ) : (
             <p className="text-lg text-neutral-200 mt-6 max-w-xl">
               {tt('Bu yıl')} <span className="font-bold text-white">{stats.order.length}</span> {tt('farklı yapım izledin')}
               {stats.activeDays ? (
@@ -409,14 +418,19 @@ export default function Flashback() {
                 '.'
               )}
             </p>
+            )}
             <div className="flex flex-wrap items-center gap-2 mt-5">
+              {!thin && (
+              <>
               <button onClick={openStory} className="text-sm font-bold rounded-full px-4 py-1.5 text-white" style={{ background: 'linear-gradient(90deg,#00b8d9,#ff2d8a)' }}>
-                {tt('▶ Hikâye kartları')}
+                <span className="inline-flex items-center gap-1.5"><Icon name="play" className="h-3.5 w-3.5" />{tt('Hikâye kartları')}</span>
               </button>
               <button onClick={() => setIntro(true)} className="text-sm font-semibold rounded-full px-3.5 py-1.5 border border-white/20 text-white/80 hover:text-white hover:border-white/50">
-                {tt('◀◀ Baştan sar')}
+                <span className="inline-flex items-center gap-1"><span className="inline-flex"><Icon name="chevronLeft" className="h-3.5 w-3.5" /><Icon name="chevronLeft" className="h-3.5 w-3.5 -ml-2" /></span>{tt('Baştan sar')}</span>
               </button>
-              {years.length > 1 &&
+              </>
+              )}
+              {(years.length > 1 || (thin && years.length > 0)) &&
                 years.map((y) => (
                   <button
                     key={y}
@@ -436,9 +450,17 @@ export default function Flashback() {
                 <span className="text-[10px] font-bold tracking-[0.25em] text-white/50">{tt('YILIN RENKLERİ')}</span>
                 <div className="flex gap-1.5">
                   {colors.swatches.map((c) => (
-                    <span key={c.poster} title={c.title} className="h-7 w-7 rounded-full border-2 border-white/20 overflow-hidden" style={{ background: c.hex }}>
-                      <img src={c.poster} alt="" className="h-full w-full object-cover opacity-0 hover:opacity-100 transition" />
-                    </span>
+                    <button
+                      key={c.poster}
+                      type="button"
+                      title={c.title}
+                      aria-label={c.title}
+                      onClick={() => setSwatchOn((v) => (v === c.poster ? null : c.poster))}
+                      className="h-7 w-7 rounded-full border-2 border-white/20 overflow-hidden"
+                      style={{ background: c.hex }}
+                    >
+                      <img src={c.poster} alt="" className={`h-full w-full object-cover hover:opacity-100 transition ${swatchOn === c.poster ? 'opacity-100' : 'opacity-0'}`} />
+                    </button>
                   ))}
                 </div>
               </div>
@@ -459,6 +481,18 @@ export default function Flashback() {
           />
         )}
 
+        {thin ? (
+          <section className={`${CARD} text-center !py-10`}>
+            <Icon name="calendar" className="h-8 w-8 mx-auto fb-accent" />
+            <p className="fb-title text-3xl mt-3">{tt('Bu yıl için henüz yeterli izleme yok')}</p>
+            <p className="text-sm text-neutral-400 mt-2 max-w-md mx-auto">{tt('İzlediklerine tarih girdikçe ya da bölüm işaretledikçe {0} Flashback\'in burada dolacak.', year)}</p>
+            <Link to={`/takvim?ay=${year}-01&gorunum=yil`} className="inline-flex items-center gap-1.5 mt-5 text-sm font-semibold rounded-full px-4 py-2 border border-white/20 text-white hover:border-white/50">
+              <Icon name="calendar" className="h-4 w-4" />
+              {tt('Takvim\'e git')}
+            </Link>
+          </section>
+        ) : (
+        <>
         {/* F11: önce tahmin et */}
         {stats.episodes + stats.films >= 10 && (
           <Reveal className={CARD}>
@@ -523,7 +557,7 @@ export default function Flashback() {
                   ))}
                 </div>
               )}
-              <p className="text-xs text-neutral-500 mt-4">{tt('Bu kart yıl sonunda Koleksiyon\'a düşer; her yıl bir tane birikir. Fareyle oynatınca parlar.')}</p>
+              <p className="text-xs text-neutral-500 mt-4">{MOBILE ? tt('Bu kart yıl sonunda Koleksiyon\'a düşer; her yıl bir tane birikir. Dokununca parlar.') : tt('Bu kart yıl sonunda Koleksiyon\'a düşer; her yıl bir tane birikir. Fareyle oynatınca parlar.')}</p>
             </div>
           </div>
         </Reveal>
@@ -819,6 +853,8 @@ export default function Flashback() {
           </Link>
           {tt('\'de görebilirsin.')}
         </p>
+        </>
+        )}
 
         {features?.developer && (
           <section className="rounded-2xl border border-dashed border-white/15 p-4 flex flex-wrap items-center justify-between gap-3">

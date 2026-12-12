@@ -19,6 +19,9 @@ import RowDetailModal from '../components/RowDetailModal'
 import { searchFold } from '../lib/search'
 import Icon from '../components/Icon'
 import EmptyState from '../components/EmptyState'
+import ModalClose from '../components/ModalClose'
+import ScrollRow from '../components/ScrollRow'
+import PageSkeleton from '../components/Skeleton'
 import type { Row } from '../types'
 
 // Koleksiyon › Ödüller (v1.24): kart paketleri, film kartı albümü, avatar çerçeveleri, kart arkaları ve bilet tasarımı.
@@ -70,6 +73,8 @@ function CardZoom({ reward, backKey, no, onClose, onOpenRow }: { reward: OdulRew
         el.style.setProperty('--gy', `${my * 100}%`)
       }}
     >
+      {/* v1.28 (S4): büyütülen kartta görünür kapat düğmesi — eskiden sadece dışarı tıklama / Esc vardı */}
+      <ModalClose overImage onClick={onClose} className="absolute top-4 right-4 z-10" />
       <div className="flex flex-col items-center gap-4" onClick={(e) => e.stopPropagation()} style={{ perspective: 1200 }}>
         <div
           ref={ref}
@@ -202,7 +207,8 @@ export default function Oduller() {
     }
   }
 
-  if (!ready || !data) return <div className="py-20 text-center text-sm text-neutral-500">{tt('Yükleniyor…')}</div>
+  // v1.28 (H7): düz "Yükleniyor…" yazısı yerine diğer sayfalardaki gibi silik taslak
+  if (!ready || !data) return <PageSkeleton kind="posters" />
 
   if (!data.startedAt)
     return (
@@ -284,17 +290,29 @@ export default function Oduller() {
                       .join(' · ')}
                   </span>
                   <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                    <button disabled={!n || busy} onClick={() => void open(t.id)} className={`rounded-lg px-4 py-1.5 text-sm ${PRIMARY_BUTTON}`} style={n ? primaryButtonStyle : { background: '#262626' }}>
-                      {n ? tt('Aç') : tt('Paket yok')}
-                    </button>
+                    {/* v1.28: "Paket yok" sabit #262626 yerine temaya uyan gri (açık temada da okunur) */}
+                    {n ? (
+                      <button disabled={busy} onClick={() => void open(t.id)} className={`rounded-lg px-4 py-1.5 text-sm ${PRIMARY_BUTTON}`} style={primaryButtonStyle}>
+                        {tt('Aç')}
+                      </button>
+                    ) : (
+                      <button disabled className="rounded-lg bg-neutral-800 px-4 py-1.5 text-sm text-neutral-500 cursor-not-allowed">
+                        {tt('Paket yok')}
+                      </button>
+                    )}
                     <button
                       disabled={data.makara < t.price || busy}
                       onClick={async () => {
+                        // v1.28: istek sürerken kilitli — çift tıklama iki paket almasın
+                        if (busy) return
+                        setBusy(true)
                         try {
                           await act({ action: 'buy', tier: t.id })
                           notify(tt('{0} alındı', t.label()), 'success')
                         } catch (e) {
-                          notify(e instanceof Error ? e.message : 'error', 'danger')
+                          notify(e instanceof Error && e.message ? e.message : tt('Paket alınamadı, tekrar dene.'), 'danger')
+                        } finally {
+                          setBusy(false)
                         }
                       }}
                       className="rounded-lg border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 transition enabled:hover:border-neutral-500 disabled:opacity-40"
@@ -458,7 +476,14 @@ export default function Oduller() {
                   </div>
                   {owned && k !== 'bilet' && (
                     <button
-                      onClick={() => void act({ action: 'equip', slot, key: on || c.key === 'back:klasik' ? null : c.key })}
+                      onClick={async () => {
+                        // v1.28: takma / kullanma hata verince sessiz kalmasın
+                        try {
+                          await act({ action: 'equip', slot, key: on || c.key === 'back:klasik' ? null : c.key })
+                        } catch (e) {
+                          notify(e instanceof Error && e.message ? e.message : k === 'frame' ? tt('Çerçeve takılamadı, tekrar dene.') : tt('Değiştirilemedi, tekrar dene.'), 'danger')
+                        }
+                      }}
                       disabled={on && k === 'back'}
                       className={`w-full rounded-lg px-2 py-1 text-xs transition ${on ? 'bg-[#00c0fa]/15 text-[#7fd8ff]' : 'border border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
                     >
@@ -559,14 +584,14 @@ function SetStrip({ shelves, cards, done, doneCount }: { shelves: KoleksiyonShel
         </div>
         {doneCount > 0 && <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300 inline-flex items-center gap-1"><Icon name="sparkle" className="h-3 w-3" /> {tt('{0} set tamam', doneCount)}</span>}
       </div>
-      <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+      <ScrollRow className="snap-x gap-3" arrowTop="50%">
         {sets.map((s) => {
           const sel = pick?.shelf === s.key ? s.films.find((f) => f.row.id === pick.rowId) : undefined
           return (
             <div key={s.key} className={`w-[260px] shrink-0 snap-start rounded-2xl border bg-neutral-900 p-3 ${s.complete ? 'border-amber-400/40' : 'border-neutral-800'}`}>
               <div className="flex items-center gap-2.5">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neutral-950 p-1.5">
-                  {s.symbol ? <img src={s.symbol} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-lg text-neutral-600">◆</span>}
+                  {s.symbol ? <img src={s.symbol} alt="" className="max-h-full max-w-full object-contain" /> : <Icon name="cards" className="h-5 w-5 text-neutral-600" />}
                 </div>
                 <div className="min-w-0 flex-1">
                   <b className="block truncate text-sm">{s.name}</b>
@@ -603,7 +628,7 @@ function SetStrip({ shelves, cards, done, doneCount }: { shelves: KoleksiyonShel
             </div>
           )
         })}
-      </div>
+      </ScrollRow>
     </section>
   )
 }

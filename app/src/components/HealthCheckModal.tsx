@@ -3,7 +3,10 @@ import { notifyDataChanged } from '../lib/dataEvents'
 import type { Board, PropertyDef, PropertyValue, Row } from '../types'
 import { titleText } from '../types'
 import { api } from '../lib/api'
-import { BRAND_GRADIENT } from '../lib/theme'
+import { BRAND_GRADIENT, PRIMARY_BUTTON, primaryButtonStyle } from '../lib/theme'
+import Icon from './Icon'
+import ModalClose from './ModalClose'
+import LoadError from './LoadError'
 import { HealthIcon } from './toolbarIcons'
 import { resolveRole, resolveStatusOption, watchedStatusIds } from '../lib/roles'
 import { formatEntry, toEntries, UNKNOWN_DATE } from '../lib/dateRange'
@@ -80,6 +83,8 @@ export default function HealthCheckModal({
   useDialogFocus(dialogRef)
   useEscape(true, onClose)
   const [brokenLoading, setBrokenLoading] = useState(true)
+  // v1.28 (H7): sağlık bilgisi gelmeyince her bölüm "Sorun yok" diyordu — artık "Yüklenemedi · Tekrar dene"
+  const [healthFailed, setHealthFailed] = useState(false)
   const [brokenImages, setBrokenImages] = useState<{ rowId: string; propertyName: string; value: string }[]>([])
   const [duplicates, setDuplicates] = useState<string[][]>([])
   const [merging, setMerging] = useState(false)
@@ -98,6 +103,7 @@ export default function HealthCheckModal({
         .getBoardHealth(board.id)
         .then((res) => {
           if (!cancelled) {
+            setHealthFailed(false)
             setBrokenImages(res.brokenImages)
             setDuplicates((res.duplicates ?? []).map((g) => g.rowIds))
             setTmdbMissing(res.tmdbMissing ?? {})
@@ -106,7 +112,10 @@ export default function HealthCheckModal({
           }
         })
         .catch(() => {
-          if (!cancelled) setBrokenImages([])
+          if (!cancelled) {
+            setBrokenImages([])
+            setHealthFailed(true)
+          }
         })
         .finally(() => {
           if (!cancelled) setBrokenLoading(false)
@@ -251,7 +260,17 @@ export default function HealthCheckModal({
     return parts.filter(Boolean).join(' · ')
   }
 
-  async function merge(keep: Row, group: Row[]) {
+  async function merge(keep: Row, group: Row[], ask = true) {
+    // v1.28 (A10): listede tek grup "Birleştir" / "Bu kalsın" da onay istesin — diğer kayıtlar siliniyor.
+    // (Tek tek düzelt kartında soru zaten kartın kendisi; orada ikinci kez sorulmuyor.)
+    const others = group.filter((r) => r.id !== keep.id)
+    if (ask) {
+      const ok = await confirm({
+        message: tt('"{0}" kalacak; {1} kayıt ona birleştirilip silinecek (dolu alanları aktarılır). Devam edilsin mi?', rowTitle(keep), others.length),
+        confirmLabel: tt('Birleştir'),
+      })
+      if (!ok) return
+    }
     setMerging(true)
     try {
       await onMerge(
@@ -362,7 +381,7 @@ export default function HealthCheckModal({
       question: tt('Bu yapım {0} kez eklenmiş. Birleştirilsin mi?', g.length),
       detail: g.map(rowSummary).join('  ·  vs  ·  '),
       actions: [
-        { label: tt('Birleştir'), kind: 'primary', run: () => guard(() => merge(g[0], g)) },
+        { label: tt('Birleştir'), kind: 'primary', run: () => guard(() => merge(g[0], g, false)) },
         {
           label: tt('Bunlar farklı'),
           run: () => {
@@ -483,17 +502,15 @@ export default function HealthCheckModal({
             </span>
             <h2 className="text-xl font-semibold text-neutral-50">{tt('Sağlık Kontrolü')}</h2>
           </div>
-          <button
-            onClick={onClose}
-            aria-label={tt('Kapat')}
-            className="h-8 w-8 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 hover:border-neutral-500 flex items-center justify-center text-neutral-400 hover:text-neutral-50 text-lg leading-none transition"
-          >
-            ×
-          </button>
+          <ModalClose onClick={onClose} />
         </div>
         <p className="text-sm text-neutral-500 mt-2 mb-4">
           {tt('Bu arşivdeki dikkat edilmesi gereken kayıtlar — bir başlığa tıklayınca liste açılır, bir kayda tıklayınca detayı açılır.')}
         </p>
+        {healthFailed && !brokenLoading && !deck ? (
+          <LoadError onRetry={() => load()} message={tt('Sağlık bilgileri yüklenemedi.')} />
+        ) : (
+        <>
         {(() => {
           // Özet: en az bir sorunu olan kayıt sayısı (aynı kayıt iki listede olsa da bir kez sayılır).
           const problem = new Set(
@@ -510,7 +527,7 @@ export default function HealthCheckModal({
                 </p>
               </div>
               {!deck && fixIssues.length > 0 && (
-                <button onClick={() => setDeck(true)} className="shrink-0 rounded-lg bg-[#00c0fa] px-3.5 py-2 text-sm font-semibold text-black hover:bg-[#33ccfb] transition" title={tt('Sorunlar tek tek kart olarak sorulur')}>
+                <button onClick={() => setDeck(true)} style={primaryButtonStyle} className={`shrink-0 rounded-lg px-3.5 py-2 text-sm ${PRIMARY_BUTTON}`} title={tt('Sorunlar tek tek kart olarak sorulur')}>
                   {tt('Düzeltmeye başla')}
                 </button>
               )}
@@ -854,6 +871,8 @@ export default function HealthCheckModal({
           )}
         </div>
         )}
+        </>
+        )}
       </div>
     </div>
   )
@@ -901,7 +920,7 @@ function DuplicateSection({
             loading ? 'text-neutral-500' : count === 0 ? 'text-emerald-500 bg-emerald-500/10' : 'text-amber-500 bg-amber-500/10'
           }`}
         >
-          {loading ? tt('Kontrol ediliyor...') : count === 0 ? tt('Sorun yok') : `${tt('{0} grup', count)} ${open ? '▴' : '▾'}`}
+          {loading ? tt('Kontrol ediliyor...') : count === 0 ? tt('Sorun yok') : <span className="inline-flex items-center gap-1">{tt('{0} grup', count)}<Icon name={open ? 'chevronUp' : 'chevronDown'} className="h-3 w-3" /></span>}
         </span>
       </button>
       {open && count > 0 && (
@@ -1041,7 +1060,7 @@ function HealthSection({
             loading ? 'text-neutral-500' : neutral ? 'text-neutral-300 bg-neutral-800' : count === 0 ? 'text-emerald-500 bg-emerald-500/10' : 'text-amber-500 bg-amber-500/10'
           }`}
         >
-          {loading ? tt('Kontrol ediliyor...') : count === 0 ? tt('Sorun yok') : tt('{0} kayıt {1}', count, open ? '▴' : '▾')}
+          {loading ? tt('Kontrol ediliyor...') : count === 0 ? tt('Sorun yok') : <span className="inline-flex items-center gap-1">{tt('{0} kayıt', count)}<Icon name={open ? 'chevronUp' : 'chevronDown'} className="h-3 w-3" /></span>}
         </span>
       </button>
       {open && count === 0 && footer && <div className="px-4 pb-3">{footer}</div>}
@@ -1069,9 +1088,10 @@ function HealthSection({
                           <button
                             onClick={t.onDismiss}
                             title={t.dismissTitle}
+                            aria-label={t.dismissTitle}
                             className={`text-neutral-500 leading-none ${t.undo ? 'hover:text-emerald-400' : 'hover:text-rose-400'}`}
                           >
-                            {t.undo ? '↺' : '×'}
+                            <Icon name={t.undo ? 'refresh' : 'close'} className="h-3 w-3" />
                           </button>
                         )}
                       </span>
@@ -1122,18 +1142,22 @@ function OrphanSection() {
   const [data, setData] = useState<{ files: Record<string, number>; total: number; protected: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
+  // v1.28 (H7): sunucu cevap vermezse sonsuza kadar "Kontrol ediliyor..." kalıyordu
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const base = activeProfileId ? `/api/profiles/${activeProfileId}/orphans` : null
   useEffect(() => {
     if (!base) return
     let cancelled = false
+    setFailed(false)
     fetch(base)
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('orphans'))))
       .then((d) => !cancelled && setData(d))
-      .catch(() => {})
+      .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [base])
+  }, [base, attempt])
   const total = data?.total ?? 0
   const clean = async () => {
     if (!base) return
@@ -1155,6 +1179,12 @@ function OrphanSection() {
       setBusy(false)
     }
   }
+  if (failed && !data)
+    return (
+      <div className="border border-neutral-800 rounded-xl">
+        <LoadError className="py-5" message={tt('Artık veriler kontrol edilemedi.')} onRetry={() => setAttempt((n) => n + 1)} />
+      </div>
+    )
   return (
     <div className="border border-neutral-800 rounded-xl">
       <button
@@ -1173,7 +1203,7 @@ function OrphanSection() {
             !data ? 'text-neutral-500' : total === 0 ? 'text-emerald-500 bg-emerald-500/10' : 'text-neutral-300 bg-neutral-800'
           }`}
         >
-          {!data ? tt('Kontrol ediliyor...') : total === 0 ? tt('Sorun yok') : tt('{0} artık {1}', total, open ? '▴' : '▾')}
+          {!data ? tt('Kontrol ediliyor...') : total === 0 ? tt('Sorun yok') : <span className="inline-flex items-center gap-1">{tt('{0} artık', total)}<Icon name={open ? 'chevronUp' : 'chevronDown'} className="h-3 w-3" /></span>}
         </span>
       </button>
       {open && total > 0 && data && (
